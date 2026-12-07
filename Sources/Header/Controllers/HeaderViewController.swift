@@ -145,10 +145,7 @@ public final class HeaderViewController: UIViewController {
     
     public override func viewDidLayoutSubviews() {
         super.viewDidLayoutSubviews()
-        additionalSafeAreaInsetsCoordinator.refresh()
-        if let activeScrollView {
-            applyHeaderLayout(for: activeScrollView)
-        }
+        refreshHeaderLayout()
         view.bringSubviewToFront(topToolbarBackgroundView)
     }
     
@@ -183,6 +180,7 @@ public final class HeaderViewController: UIViewController {
         ])
         
         headerView.translatesAutoresizingMaskIntoConstraints = false
+        headerView.delegate = self
         view.addSubview(headerView)
         NSLayoutConstraint.activate([
             headerView.topAnchor.constraint(equalTo: headerLayoutGuide.topAnchor),
@@ -235,6 +233,26 @@ public final class HeaderViewController: UIViewController {
     }
 
     // MARK: - Observation
+    private func refreshHeaderLayout() {
+        additionalSafeAreaInsetsCoordinator.refresh()
+        if let activeScrollView {
+            applyHeaderLayout(for: activeScrollView)
+        } else {
+            applyInitialHeaderLayout()
+        }
+    }
+
+    private func applyInitialHeaderLayout() {
+        let headerBaseHeight = headerViewHeight + view.safeAreaInsets.top + topInset
+        let headerEffectiveHeight = max(headerBaseHeight, view.safeAreaInsets.top + minimumHeaderHeight)
+        if headerTopConstraint.constant != 0 {
+            headerTopConstraint.constant = 0
+        }
+        if headerBottomConstraint.constant != headerEffectiveHeight {
+            headerBottomConstraint.constant = headerEffectiveHeight
+        }
+    }
+
     private func applyHeaderLayout(for scrollView: UIScrollView) {
         guard let headerViewLayoutCoordinator else { return }
         let layoutState = headerViewLayoutCoordinator.calculateLayoutState(
@@ -280,6 +298,13 @@ public final class HeaderViewController: UIViewController {
         } else {
             action()
         }
+    }
+}
+
+extension HeaderViewController: HeaderViewDelegate {
+    func headerViewDidChangeLayoutHeight(_ headerView: HeaderView) {
+        refreshHeaderLayout()
+        view.setNeedsLayout()
     }
 }
 

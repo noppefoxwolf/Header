@@ -5,6 +5,9 @@ public final class HeaderView: UIView {
     private var _bannerView: UIView = EmptyView()
     private var _contentView: UIView = EmptyView()
     private var _paletteView: UIView = EmptyView()
+    private var lastReportedHeaderHeight: CGFloat?
+
+    var onLayoutHeightChange: (() -> Void)?
 
     public var bannerView: UIView {
         get { _bannerView }
@@ -28,6 +31,18 @@ public final class HeaderView: UIView {
 
     required init?(coder: NSCoder) {
         fatalError("init(coder:) has not been implemented")
+    }
+
+    public override func layoutSubviews() {
+        super.layoutSubviews()
+        let width = bounds.width
+        guard width.isFinite, width > 0 else { return }
+        let currentHeight = headerViewHeight(for: width)
+        if let lastHeight = lastReportedHeaderHeight, abs(lastHeight - currentHeight) <= 0.5 {
+            return
+        }
+        lastReportedHeaderHeight = currentHeight
+        onLayoutHeightChange?()
     }
 
     func headerViewHeight(for width: CGFloat) -> CGFloat {

@@ -304,6 +304,7 @@ public final class HeaderViewController: UIViewController {
 extension HeaderViewController: HeaderViewDelegate {
     func headerViewDidChangeLayoutHeight(_ headerView: HeaderView) {
         refreshHeaderLayout()
+        view.setNeedsLayout()
     }
 }
 

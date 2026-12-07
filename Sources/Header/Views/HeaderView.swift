@@ -6,7 +6,7 @@ protocol HeaderViewDelegate: AnyObject {
 }
 
 public final class HeaderView: UIView {
-    private let stackView = UIStackView()
+    private let stackView = ObservedStackView()
     private var _bannerView: UIView = EmptyView()
     private var _contentView: UIView = EmptyView()
     private var _paletteView: UIView = EmptyView()
@@ -40,6 +40,10 @@ public final class HeaderView: UIView {
 
     public override func layoutSubviews() {
         super.layoutSubviews()
+        notifyLayoutHeightChangeIfNeeded()
+    }
+
+    private func notifyLayoutHeightChangeIfNeeded() {
         let width = bounds.width
         guard width.isFinite, width > 0 else { return }
         let currentHeight = headerViewHeight(for: width)
@@ -90,6 +94,9 @@ public final class HeaderView: UIView {
         stackView.alignment = .fill
         stackView.distribution = .fill
         stackView.translatesAutoresizingMaskIntoConstraints = false
+        stackView.onLayoutSubviews = { [weak self] in
+            self?.notifyLayoutHeightChangeIfNeeded()
+        }
         
         if _bannerView.superview != nil {
             _bannerView.removeFromSuperview()
@@ -211,6 +218,15 @@ private extension UIStackView {
             return min(fallbackIndex, arrangedSubviews.count)
         }
         return min(index + 1, arrangedSubviews.count)
+    }
+}
+
+private final class ObservedStackView: UIStackView {
+    var onLayoutSubviews: (() -> Void)?
+
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        onLayoutSubviews?()
     }
 }
 

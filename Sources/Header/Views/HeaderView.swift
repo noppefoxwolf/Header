@@ -1,5 +1,10 @@
 import UIKit
 
+@MainActor
+protocol HeaderViewDelegate: AnyObject {
+    func headerViewDidChangeLayoutHeight(_ headerView: HeaderView)
+}
+
 public final class HeaderView: UIView {
     private let stackView = UIStackView()
     private var _bannerView: UIView = EmptyView()
@@ -7,7 +12,7 @@ public final class HeaderView: UIView {
     private var _paletteView: UIView = EmptyView()
     private var lastReportedHeaderHeight: CGFloat?
 
-    var onLayoutHeightChange: (() -> Void)?
+    weak var delegate: (any HeaderViewDelegate)?
 
     public var bannerView: UIView {
         get { _bannerView }
@@ -42,7 +47,7 @@ public final class HeaderView: UIView {
             return
         }
         lastReportedHeaderHeight = currentHeight
-        onLayoutHeightChange?()
+        delegate?.headerViewDidChangeLayoutHeight(self)
     }
 
     func headerViewHeight(for width: CGFloat) -> CGFloat {

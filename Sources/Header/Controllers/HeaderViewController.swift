@@ -180,9 +180,7 @@ public final class HeaderViewController: UIViewController {
         ])
         
         headerView.translatesAutoresizingMaskIntoConstraints = false
-        headerView.onLayoutHeightChange = { [weak self] in
-            self?.refreshHeaderLayout()
-        }
+        headerView.delegate = self
         view.addSubview(headerView)
         NSLayoutConstraint.activate([
             headerView.topAnchor.constraint(equalTo: headerLayoutGuide.topAnchor),
@@ -300,6 +298,12 @@ public final class HeaderViewController: UIViewController {
         } else {
             action()
         }
+    }
+}
+
+extension HeaderViewController: HeaderViewDelegate {
+    func headerViewDidChangeLayoutHeight(_ headerView: HeaderView) {
+        refreshHeaderLayout()
     }
 }
 

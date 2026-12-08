@@ -1,17 +1,25 @@
 import UIKit
 public import SwiftUI
 
+@MainActor
 @Observable
 final class LayoutAttributes {
     var safeAreaPadding: EdgeInsets = .init(.zero)
-    
-    func setSafeAreaInsets(_ insets: UIEdgeInsets) {
-        safeAreaPadding = EdgeInsets(
-            top: insets.top,
-            leading: insets.left,
-            bottom: insets.bottom,
-            trailing: insets.right
+
+    func setSafeAreaInsets(
+        top: CGFloat,
+        leading: CGFloat,
+        bottom: CGFloat,
+        trailing: CGFloat
+    ) {
+        let newPadding = EdgeInsets(
+            top: top,
+            leading: leading,
+            bottom: bottom,
+            trailing: trailing
         )
+        guard safeAreaPadding != newPadding else { return }
+        safeAreaPadding = newPadding
     }
 }
 

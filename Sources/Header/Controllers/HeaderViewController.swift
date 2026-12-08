@@ -145,6 +145,7 @@ public final class HeaderViewController: UIViewController {
     
     public override func viewDidLayoutSubviews() {
         super.viewDidLayoutSubviews()
+        updateLayoutAttributesSafeAreaInsets()
         refreshHeaderLayout()
         view.bringSubviewToFront(topToolbarBackgroundView)
     }
@@ -152,12 +153,23 @@ public final class HeaderViewController: UIViewController {
     public override func viewSafeAreaInsetsDidChange() {
         super.viewSafeAreaInsetsDidChange()
         
-        if isViewLoaded, let window = view.window {
-            layoutAttributes.setSafeAreaInsets(window.safeAreaInsets)
-        }
+        updateLayoutAttributesSafeAreaInsets()
         if isViewLoaded {
             topToolbarBackgroundViewHeightConstraint?.constant = view.safeAreaInsets.top
         }
+    }
+
+    private func updateLayoutAttributesSafeAreaInsets() {
+        guard isViewLoaded else { return }
+        let verticalInsets = view.window?.safeAreaInsets ?? view.safeAreaInsets
+        let horizontalInsets = view.safeAreaInsets
+        let isRTL = view.effectiveUserInterfaceLayoutDirection == .rightToLeft
+        layoutAttributes.setSafeAreaInsets(
+            top: verticalInsets.top,
+            leading: isRTL ? horizontalInsets.right : horizontalInsets.left,
+            bottom: verticalInsets.bottom,
+            trailing: isRTL ? horizontalInsets.left : horizontalInsets.right
+        )
     }
 
     @MainActor deinit {

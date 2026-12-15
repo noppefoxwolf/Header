@@ -158,7 +158,13 @@ struct HeaderDynamicLayoutTests {
 
         // Simulate async data arrival (like GRDB observeAccount)
         state.isLoaded = true
-        try? await Task.sleep(for: .milliseconds(50))
+        for _ in 0..<200 {
+            window.layoutIfNeeded()
+            if headerVC.headerView.contentView.frame.height > 100 {
+                break
+            }
+            try? await Task.sleep(for: .milliseconds(10))
+        }
         window.layoutIfNeeded()
 
         let expectedContentHeight = headerVC.headerView.contentView.systemLayoutSizeFitting(

@@ -36,4 +36,10 @@ final class ActiveScrollViewCoordinator {
 
         onDidActivateScrollView(scrollView)
     }
+
+    func stopObserving() {
+        activeScrollViewOffsetCancellable?.cancel()
+        activeScrollViewOffsetCancellable = nil
+        activeScrollView = nil
+    }
 }

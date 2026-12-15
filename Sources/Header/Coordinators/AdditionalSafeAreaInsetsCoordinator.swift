@@ -1,12 +1,13 @@
-import UIKit
 import Combine
+import HeaderCore
+import UIKit
 
 @MainActor
 final class AdditionalSafeAreaInsetsCoordinator {
     private var contentSizeCancellables: [ObjectIdentifier: AnyCancellable] = [:]
     private var contentHeights: [ObjectIdentifier: CGFloat] = [:]
     private var currentBottomInsetValue: CGFloat = 0
-    private unowned let rootViewController: UIViewController
+    private weak var rootViewController: UIViewController?
     private let inset: () -> CGFloat
     private let headerViewHeight: () -> CGFloat
     private let minimumHeaderHeight: () -> CGFloat
@@ -65,6 +66,7 @@ final class AdditionalSafeAreaInsetsCoordinator {
         let id = ObjectIdentifier(scrollView)
         contentHeights[id] = scrollView.contentSize.height
         contentSizeCancellables[id] = scrollView.publisher(for: \.contentSize)
+            .dropFirst()
             .removeDuplicates()
             .sink { [weak self, weak scrollView] contentSize in
                 guard let self = self, scrollView != nil else { return }
@@ -74,17 +76,26 @@ final class AdditionalSafeAreaInsetsCoordinator {
     }
 
     private func applyMaxInset() {
-        let targetHeight = max(0, availableHeight())
-        let maxInset = contentHeights.values
-            .map { max(0, targetHeight - $0) }
-            .max() ?? 0
+        let maxInset = CGFloat(
+            InsetCalculation.bottomAdditionalSafeAreaInset(
+                availableHeight: Double(availableHeight()),
+                contentHeights: contentHeights.values.map(Double.init)
+            )
+        )
         guard maxInset != currentBottomInsetValue else { return }
         currentBottomInsetValue = maxInset
         applyInsets()
     }
 
     private func applyInsets() {
-        let topInset = max(max(0, minimumHeaderHeight()), headerViewHeight() + inset())
+        guard let rootViewController else { return }
+        let topInset = CGFloat(
+            InsetCalculation.topAdditionalSafeAreaInset(
+                headerHeight: Double(headerViewHeight()),
+                inset: Double(inset()),
+                minimumHeaderHeight: Double(minimumHeaderHeight())
+            )
+        )
         let bottomInset = currentBottomInsetValue
         var updatedInsets = rootViewController.additionalSafeAreaInsets
         if updatedInsets.top != topInset || updatedInsets.bottom != bottomInset {

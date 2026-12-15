@@ -1,3 +1,4 @@
+import HeaderCore
 public import UIKit
 
 @MainActor
@@ -56,7 +57,7 @@ public final class HeaderViewController: UIViewController {
     }
     
     // MARK: - Child View Controller
-    private let rootViewController: UIViewController
+    public let rootViewController: UIViewController
     
     // Workaround: iPhone DuoのnavigationBarがsafeAreaの外まで引かれていないので自前で描画する
     private let topToolbarBackgroundView = ToolbarBackgroundView()
@@ -65,6 +66,7 @@ public final class HeaderViewController: UIViewController {
     public init(rootViewController: UIViewController) {
         self.rootViewController = rootViewController
         super.init(nibName: nil, bundle: nil)
+        headerView.delegate = self
     }
     
     required init?(coder: NSCoder) {
@@ -164,18 +166,35 @@ public final class HeaderViewController: UIViewController {
         updateLayoutAttributesSafeAreaInsets()
         if isViewLoaded {
             topToolbarBackgroundViewHeightConstraint?.constant = view.safeAreaInsets.top
+            refreshHeaderLayout()
         }
     }
 
     private func updateLayoutAttributesSafeAreaInsets() {
         guard isViewLoaded else { return }
-        let verticalInsets = view.window?.safeAreaInsets ?? view.safeAreaInsets
+        let topInset: CGFloat
+        let bottomInset: CGFloat
+        if let window = view.window {
+            let frameInWindow = view.convert(view.bounds, to: window)
+            let vertical = InsetCalculation.modalAwareVerticalSafeArea(
+                windowTopInset: Double(window.safeAreaInsets.top),
+                windowBottomInset: Double(window.safeAreaInsets.bottom),
+                viewMinYInWindow: Double(frameInWindow.minY),
+                viewMaxYInWindow: Double(frameInWindow.maxY),
+                windowHeight: Double(window.bounds.height)
+            )
+            topInset = CGFloat(vertical.top)
+            bottomInset = CGFloat(vertical.bottom)
+        } else {
+            topInset = view.safeAreaInsets.top
+            bottomInset = view.safeAreaInsets.bottom
+        }
         let horizontalInsets = view.safeAreaInsets
         let isRTL = view.effectiveUserInterfaceLayoutDirection == .rightToLeft
         layoutAttributes.setSafeAreaInsets(
-            top: verticalInsets.top,
+            top: topInset,
             leading: isRTL ? horizontalInsets.right : horizontalInsets.left,
-            bottom: verticalInsets.bottom,
+            bottom: bottomInset,
             trailing: isRTL ? horizontalInsets.left : horizontalInsets.right
         )
     }
@@ -211,8 +230,8 @@ public final class HeaderViewController: UIViewController {
     }
     
     func willTransition(to pendingScrollViews: [UIScrollView]) {
-        pendingScrollOffsetSynchronizer?.synchronizePendingScrollOffsets(pendingScrollViews)
         pendingScrollOffsetSynchronizer?.startObservingPendingScrollOffsets(pendingScrollViews)
+        pendingScrollOffsetSynchronizer?.synchronizePendingScrollOffsets(pendingScrollViews)
         var observedScrollViews = pendingScrollViews
         if let activeScrollView {
             observedScrollViews.append(activeScrollView)
@@ -233,6 +252,14 @@ public final class HeaderViewController: UIViewController {
         } else {
             additionalSafeAreaInsetsCoordinator.updateObservedScrollViews([])
         }
+    }
+
+    public func clearActiveScrollView() {
+        pendingScrollOffsetSynchronizer?.stopObservingPendingScrollOffsets()
+        activeScrollViewCoordinator.stopObserving()
+        scrollViewPanGestureRelay.restorePanGestureProxy()
+        additionalSafeAreaInsetsCoordinator.updateObservedScrollViews([])
+        applyInitialHeaderLayout()
     }
     
     private func embedViewController() {
@@ -263,13 +290,19 @@ public final class HeaderViewController: UIViewController {
     }
 
     private func applyInitialHeaderLayout() {
-        let headerBaseHeight = headerViewHeight + view.safeAreaInsets.top + topInset
-        let headerEffectiveHeight = max(headerBaseHeight, view.safeAreaInsets.top + minimumHeaderHeight)
-        if headerTopConstraint.constant != 0 {
-            headerTopConstraint.constant = 0
+        let initial = HeaderLayout.initial(
+            inset: Double(topInset),
+            minimumHeaderHeight: Double(minimumHeaderHeight),
+            headerHeight: Double(headerViewHeight),
+            safeAreaTop: Double(view.safeAreaInsets.top)
+        )
+        let topConstant = CGFloat(initial.topConstant)
+        let bottomConstant = CGFloat(initial.bottomConstant)
+        if headerTopConstraint.constant != topConstant {
+            headerTopConstraint.constant = topConstant
         }
-        if headerBottomConstraint.constant != headerEffectiveHeight {
-            headerBottomConstraint.constant = headerEffectiveHeight
+        if headerBottomConstraint.constant != bottomConstant {
+            headerBottomConstraint.constant = bottomConstant
         }
     }
 
@@ -283,11 +316,7 @@ public final class HeaderViewController: UIViewController {
             safeAreaTop: view.safeAreaInsets.top,
             contentViewTopOffset: contentViewTopOffset
         )
-        headerViewLayoutCoordinator.applyLayout(
-            state: layoutState.state,
-            headerEffectiveHeight: layoutState.headerEffectiveHeight,
-            maxHeaderShift: layoutState.maxHeaderShift
-        )
+        headerViewLayoutCoordinator.applyLayout(layoutState)
         scrollState = ScrollState(from: layoutState.state)
     }
     
@@ -308,11 +337,11 @@ public final class HeaderViewController: UIViewController {
         }
         
         if animated {
-            UIView.transition(
-                with: topToolbarBackgroundView,
-                duration: CATransaction.animationDuration(),
-                options: .transitionCrossDissolve
-            ) { 
+            UIView.animate(
+                withDuration: CATransaction.animationDuration(),
+                delay: 0,
+                options: [.beginFromCurrentState, .allowUserInteraction]
+            ) {
                 action()
             }
         } else {

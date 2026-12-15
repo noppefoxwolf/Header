@@ -1,24 +1,11 @@
-import UIKit
 import Combine
+import HeaderCore
+import UIKit
 
 @MainActor
 final class PendingScrollOffsetSynchronizer {
     private struct WeakScrollViewBox {
         weak var scrollView: UIScrollView?
-    }
-
-    private enum PendingOffsetSynchronization {
-        case matchCurrent(offsetY: CGFloat)
-        case clamp(minimumOffsetY: CGFloat)
-
-        init(currentOffsetY: CGFloat, minimumHeaderHeight: CGFloat, safeAreaTop: CGFloat) {
-            let minimumOffsetY = -(minimumHeaderHeight + safeAreaTop)
-            if currentOffsetY < minimumOffsetY {
-                self = .matchCurrent(offsetY: currentOffsetY)
-            } else {
-                self = .clamp(minimumOffsetY: minimumOffsetY)
-            }
-        }
     }
 
     private var pendingContentOffsetCancellables = Set<AnyCancellable>()
@@ -45,25 +32,22 @@ final class PendingScrollOffsetSynchronizer {
         defer { isSynchronizingPendingOffsets = false }
         resetPendingContentOffsetFixes()
 
-        let synchronization = PendingOffsetSynchronization(
-            currentOffsetY: activeScrollView.contentOffset.y,
-            minimumHeaderHeight: minimumHeaderHeight(),
-            safeAreaTop: safeAreaTop()
+        let synchronization = PendingOffsetSync(
+            currentOffsetY: Double(activeScrollView.contentOffset.y),
+            minimumHeaderHeight: Double(minimumHeaderHeight()),
+            safeAreaTop: Double(safeAreaTop())
         )
 
         for pendingScrollView in pendingScrollViews {
-            let targetOffsetY: CGFloat?
-            switch synchronization {
-            case .matchCurrent(let offsetY):
-                // If the current page is stretched beyond the header's minimum,
-                // make pending pages match the same stretched position.
-                targetOffsetY = offsetY
-            case .clamp(let minimumOffsetY):
-                // Otherwise, clamp pending pages to the minimum header position.
-                targetOffsetY = pendingScrollView.contentOffset.y < minimumOffsetY ? minimumOffsetY : nil
+            guard let targetOffsetY = synchronization.targetOffsetY(
+                forPendingOffsetY: Double(pendingScrollView.contentOffset.y)
+            ) else {
+                continue
             }
-            guard let targetOffsetY else { continue }
-            let targetContentOffset = CGPoint(x: pendingScrollView.contentOffset.x, y: targetOffsetY)
+            let targetContentOffset = CGPoint(
+                x: pendingScrollView.contentOffset.x,
+                y: CGFloat(targetOffsetY)
+            )
             pendingContentOffsetFixCancellables.insert(
                 pendingScrollView.fixContentOffset(targetContentOffset)
             )
@@ -75,6 +59,7 @@ final class PendingScrollOffsetSynchronizer {
         let weakBoxes = pendingScrollViews.map { WeakScrollViewBox(scrollView: $0) }
         for pendingScrollView in pendingScrollViews {
             pendingScrollView.publisher(for: \.contentOffset)
+                .dropFirst()
                 .removeDuplicates()
                 .sink { [weak self, weak pendingScrollView] _ in
                     guard let self, pendingScrollView != nil else { return }

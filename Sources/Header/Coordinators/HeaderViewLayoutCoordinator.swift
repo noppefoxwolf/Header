@@ -1,3 +1,4 @@
+import HeaderCore
 import UIKit
 
 @MainActor
@@ -6,13 +7,11 @@ final class HeaderViewLayoutCoordinator {
         let state: HeaderScrollState
         let headerEffectiveHeight: CGFloat
         let maxHeaderShift: CGFloat
+        let topConstant: CGFloat
+        let bottomConstant: CGFloat
     }
 
-    enum HeaderScrollState: Equatable {
-        case stretched(adjustedTopOffset: CGFloat)
-        case shrinking(adjustedTopOffset: CGFloat, isContentViewOverlappingSafeArea: Bool)
-        case pinned
-    }
+    typealias HeaderScrollState = HeaderCore.ScrollState
 
     private let headerTopConstraint: NSLayoutConstraint
     private let headerBottomConstraint: NSLayoutConstraint
@@ -33,43 +32,29 @@ final class HeaderViewLayoutCoordinator {
         safeAreaTop: CGFloat,
         contentViewTopOffset: CGFloat
     ) -> LayoutState {
-        let headerBaseHeight = headerHeight + safeAreaTop + inset
-        let headerEffectiveHeight = max(headerBaseHeight, safeAreaTop + minimumHeaderHeight)
-        let adjustedTopOffset = scrollView.contentOffset.y + scrollView.adjustedContentInset.top
-        let maxHeaderShift = max(0, headerEffectiveHeight - (safeAreaTop + minimumHeaderHeight))
-        let state = HeaderScrollState(
-            adjustedTopOffset: adjustedTopOffset,
-            maxHeaderShift: maxHeaderShift,
-            safeAreaTop: safeAreaTop,
-            contentViewTopOffset: contentViewTopOffset
+        let layout = HeaderLayout.calculate(
+            contentOffsetY: Double(scrollView.contentOffset.y),
+            adjustedContentInsetTop: Double(scrollView.adjustedContentInset.top),
+            inset: Double(inset),
+            minimumHeaderHeight: Double(minimumHeaderHeight),
+            headerHeight: Double(headerHeight),
+            safeAreaTop: Double(safeAreaTop),
+            contentViewTopOffset: Double(contentViewTopOffset)
         )
         return LayoutState(
-            state: state,
-            headerEffectiveHeight: headerEffectiveHeight,
-            maxHeaderShift: maxHeaderShift
+            state: layout.state,
+            headerEffectiveHeight: CGFloat(layout.headerEffectiveHeight),
+            maxHeaderShift: CGFloat(layout.maxHeaderShift),
+            topConstant: CGFloat(layout.topConstant),
+            bottomConstant: CGFloat(layout.bottomConstant)
         )
     }
 
-    func applyLayout(
-        state: HeaderScrollState,
-        headerEffectiveHeight: CGFloat,
-        maxHeaderShift: CGFloat
-    ) {
-        switch state {
-        case .stretched(let adjustedTopOffset):
-            let headerTopConstant: CGFloat = 0
-            let headerBottomConstant = headerEffectiveHeight - adjustedTopOffset
-            updateHeaderConstants(top: headerTopConstant, bottom: headerBottomConstant)
-        case .shrinking(let adjustedTopOffset, _):
-            let headerShift = min(adjustedTopOffset, maxHeaderShift)
-            let headerTopConstant = -headerShift
-            let headerBottomConstant = headerTopConstant + headerEffectiveHeight
-            updateHeaderConstants(top: headerTopConstant, bottom: headerBottomConstant)
-        case .pinned:
-            let headerTopConstant = -maxHeaderShift
-            let headerBottomConstant = headerTopConstant + headerEffectiveHeight
-            updateHeaderConstants(top: headerTopConstant, bottom: headerBottomConstant)
-        }
+    func applyLayout(_ layoutState: LayoutState) {
+        updateHeaderConstants(
+            top: layoutState.topConstant,
+            bottom: layoutState.bottomConstant
+        )
     }
 
     private func updateHeaderConstants(top: CGFloat, bottom: CGFloat) {
@@ -78,32 +63,6 @@ final class HeaderViewLayoutCoordinator {
         }
         if headerBottomConstraint.constant != bottom {
             headerBottomConstraint.constant = bottom
-        }
-    }
-}
-
-extension HeaderViewLayoutCoordinator.HeaderScrollState {
-    init(
-        adjustedTopOffset: CGFloat,
-        maxHeaderShift: CGFloat,
-        safeAreaTop: CGFloat,
-        contentViewTopOffset: CGFloat
-    ) {
-        if adjustedTopOffset < 0 {
-            self = .stretched(adjustedTopOffset: adjustedTopOffset)
-        } else if maxHeaderShift <= 0 {
-            self = .shrinking(
-                adjustedTopOffset: adjustedTopOffset,
-                isContentViewOverlappingSafeArea: adjustedTopOffset > 0
-            )
-        } else if adjustedTopOffset >= maxHeaderShift {
-            self = .pinned
-        } else {
-            let isOverlapping = adjustedTopOffset >= (contentViewTopOffset - safeAreaTop)
-            self = .shrinking(
-                adjustedTopOffset: adjustedTopOffset,
-                isContentViewOverlappingSafeArea: isOverlapping
-            )
         }
     }
 }

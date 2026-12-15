@@ -20,7 +20,7 @@ final class ExampleMenuViewController: UITableViewController {
             case .singleCollectionViewController:
                 return "Single CollectionView Sample"
             case .pagerPageViewController:
-                return "Pager.PageViewController Sample"
+                return "Pager.PageTabBarController Sample"
             case .tallHeaderContent:
                 return "Tall Header Content Sample"
             }
@@ -47,9 +47,9 @@ final class ExampleMenuViewController: UITableViewController {
             case .singleCollectionViewController:
                 return CollectionViewController(title: "CollectionView")
             case .pagerPageViewController:
-                return PagerPageViewController(pages: PagerPageViewController.makeDefaultPages())
+                return PagerPageViewController(tabs: PagerPageViewController.makeDefaultTabs())
             case .tallHeaderContent:
-                return PagerPageViewController(pages: PagerPageViewController.makeTallHeaderPages())
+                return PagerPageViewController(tabs: PagerPageViewController.makeTallHeaderTabs())
             }
         }
     }

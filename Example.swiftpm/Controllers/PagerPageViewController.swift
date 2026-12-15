@@ -3,7 +3,7 @@ import SwiftUI
 import UIKit
 import Header
 
-final class PagerPageViewController: Pager.PageViewController {
+final class PagerPageViewController: Pager.PageTabBarController {
     override func viewDidLoad() {
         super.viewDidLoad()
         delegate = self
@@ -11,19 +11,28 @@ final class PagerPageViewController: Pager.PageViewController {
     }
 }
 
-extension PagerPageViewController: Pager.PageViewControllerDelegate {
-    func willTransition(to pendingViewControllers: [UIViewController]) {
+extension PagerPageViewController: Pager.PageTabBarControllerDelegate {
+    func pageTabBarController(
+        _ pageTabBarController: Pager.PageTabBarController,
+        willTransitionTo pendingTabs: [PageTab]
+    ) {
         guard let headerViewController else { return }
-        pendingViewControllers.forEach {
-            $0.loadViewIfNeeded()
+        let scrollViews = pendingTabs.compactMap { tab -> UIScrollView? in
+            let viewController = tab.viewController
+            viewController.loadViewIfNeeded()
+            return viewController.contentScrollView(for: .top)
         }
-        let scrollView = pendingViewControllers.compactMap({ $0.contentScrollView(for: .top) }).first
-        scrollView?.willMove(to: headerViewController)
+        if !scrollViews.isEmpty {
+            scrollViews.willMove(to: headerViewController)
+        }
     }
-    
-    func didFinishTransition(_ pageViewController: Pager.PageViewController) {
+
+    func pageTabBarController(
+        _ pageTabBarController: Pager.PageTabBarController,
+        didFinishTransitionTo selectedTab: PageTab?
+    ) {
         guard let headerViewController else { return }
-        if let scrollView = contentScrollView(for: .top) {
+        if let scrollView = selectedTab?.viewController.contentScrollView(for: .top) ?? contentScrollView(for: .top) {
             scrollView.didMove(to: headerViewController)
         } else {
             headerViewController.clearActiveScrollView()
@@ -35,7 +44,7 @@ extension PagerPageViewController: HeaderViewControllerDelegate {
     func headerViewController(_ headerViewController: HeaderViewController, scrollStateDidChange state: HeaderViewController.ScrollState) {
         switch state {
         case .shrinking(true), .pinned:
-            title = "Pager.PageViewController"
+            title = "Pager.PageTabBarController"
         default:
             title = nil
         }
@@ -43,49 +52,55 @@ extension PagerPageViewController: HeaderViewControllerDelegate {
 }
 
 extension PagerPageViewController {
-    static func makeDefaultPages() -> [Page] {
+    static func makeDefaultTabs() -> [PageTab] {
         [
-            Page(
-                id: "1",
+            PageTab(
                 title: "Posts",
+                id: "1",
                 viewControllerProvider: { _ in
                     PlainViewController()
-                }),
-            Page(
-                id: "2",
+                }
+            ),
+            PageTab(
                 title: "Media",
+                id: "2",
                 viewControllerProvider: { _ in
                     CollectionViewController(title: "CollectionView:2", cellCount: 3, applyDelay: 3)
-                }),
-            Page(
-                id: "3",
+                }
+            ),
+            PageTab(
                 title: "Likes",
+                id: "3",
                 viewControllerProvider: { _ in
                     CollectionViewController(title: "CollectionView:3", cellCount: 100)
-                }),
+                }
+            ),
         ]
     }
 
-    static func makeTallHeaderPages() -> [Page] {
+    static func makeTallHeaderTabs() -> [PageTab] {
         [
-            Page(
-                id: "tall-posts",
+            PageTab(
                 title: "Posts",
+                id: "tall-posts",
                 viewControllerProvider: { _ in
                     CollectionViewController(title: "Tall Header: Posts", cellCount: 100)
-                }),
-            Page(
-                id: "tall-media",
+                }
+            ),
+            PageTab(
                 title: "Media",
+                id: "tall-media",
                 viewControllerProvider: { _ in
                     CollectionViewController(title: "Tall Header: Media", cellCount: 100)
-                }),
-            Page(
-                id: "tall-likes",
+                }
+            ),
+            PageTab(
                 title: "Likes",
+                id: "tall-likes",
                 viewControllerProvider: { _ in
                     CollectionViewController(title: "Tall Header: Likes", cellCount: 100)
-                }),
+                }
+            ),
         ]
     }
 }

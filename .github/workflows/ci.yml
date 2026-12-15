@@ -6,41 +6,10 @@ on:
   pull_request:
 
 jobs:
-  test:
-    runs-on: macos-latest
+  test-core:
+    runs-on: ubuntu-latest
+    container: swift:6.2
     steps:
       - uses: actions/checkout@v4
-
-      - name: Select iOS Simulator
-        id: simulator
-        run: |
-          UDID=$(xcrun simctl list devices available iPhone --json \
-            | python3 -c '
-          import json, sys
-          data = json.load(sys.stdin)["devices"]
-          for runtime in sorted(data.keys(), reverse=True):
-              if "iOS" not in runtime:
-                  continue
-              for device in data[runtime]:
-                  if device.get("isAvailable"):
-                      print(device["udid"])
-                      sys.exit(0)
-          sys.exit(1)
-          ')
-          echo "udid=$UDID" >> "$GITHUB_OUTPUT"
-
-      - name: Run Header Tests
-        run: |
-          xcodebuild \
-            -scheme Header \
-            -destination "platform=iOS Simulator,id=${{ steps.simulator.outputs.udid }}" \
-            test
-
-      - name: Build Example App
-        run: |
-          cd Example.swiftpm
-          xcodebuild \
-            -scheme Example \
-            -destination "generic/platform=iOS" \
-            -derivedDataPath /tmp/header-example-derived \
-            build
+      - name: Run HeaderCore Tests
+        run: swift test

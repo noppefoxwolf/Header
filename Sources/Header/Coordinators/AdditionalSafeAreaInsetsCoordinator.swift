@@ -1,5 +1,6 @@
-import UIKit
 import Combine
+import HeaderCore
+import UIKit
 
 @MainActor
 final class AdditionalSafeAreaInsetsCoordinator {
@@ -75,10 +76,12 @@ final class AdditionalSafeAreaInsetsCoordinator {
     }
 
     private func applyMaxInset() {
-        let targetHeight = max(0, availableHeight())
-        let maxInset = contentHeights.values
-            .map { max(0, targetHeight - $0) }
-            .max() ?? 0
+        let maxInset = CGFloat(
+            InsetCalculation.bottomAdditionalSafeAreaInset(
+                availableHeight: Double(availableHeight()),
+                contentHeights: contentHeights.values.map(Double.init)
+            )
+        )
         guard maxInset != currentBottomInsetValue else { return }
         currentBottomInsetValue = maxInset
         applyInsets()
@@ -86,7 +89,13 @@ final class AdditionalSafeAreaInsetsCoordinator {
 
     private func applyInsets() {
         guard let rootViewController else { return }
-        let topInset = max(max(0, minimumHeaderHeight()), headerViewHeight() + inset())
+        let topInset = CGFloat(
+            InsetCalculation.topAdditionalSafeAreaInset(
+                headerHeight: Double(headerViewHeight()),
+                inset: Double(inset()),
+                minimumHeaderHeight: Double(minimumHeaderHeight())
+            )
+        )
         let bottomInset = currentBottomInsetValue
         var updatedInsets = rootViewController.additionalSafeAreaInsets
         if updatedInsets.top != topInset || updatedInsets.bottom != bottomInset {

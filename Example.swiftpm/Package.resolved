@@ -15,8 +15,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/noppefoxwolf/Pager",
       "state" : {
-        "revision" : "a302966b590b9d315a4e7c9fab4a19d2d908ce4b",
-        "version" : "0.3.9"
+        "revision" : "d36df573ba199802a0e42b06288d4ea605183d80",
+        "version" : "0.6.0"
       }
     }
   ],

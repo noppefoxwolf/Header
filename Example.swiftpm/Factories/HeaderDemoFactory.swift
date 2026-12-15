@@ -51,7 +51,7 @@ enum HeaderDemoFactory {
         switch palette {
         case .automatic:
             if let vc = rootViewController as? PagerPageViewController {
-                headerViewController.headerView.paletteView = PageTabBar(state: vc.state)
+                headerViewController.headerView.paletteView = PageTabBar(pagerState: vc.pagerState)
             } else {
                 let onSelectPage: ((Int) -> Void)?
                 if let pageViewController = rootViewController as? PageViewController {

@@ -1,3 +1,4 @@
+import HeaderCore
 public import UIKit
 
 @MainActor
@@ -175,8 +176,15 @@ public final class HeaderViewController: UIViewController {
         let bottomInset: CGFloat
         if let window = view.window {
             let frameInWindow = view.convert(view.bounds, to: window)
-            topInset = max(0, window.safeAreaInsets.top - max(0, frameInWindow.minY))
-            bottomInset = max(0, window.safeAreaInsets.bottom - max(0, window.bounds.maxY - frameInWindow.maxY))
+            let vertical = InsetCalculation.modalAwareVerticalSafeArea(
+                windowTopInset: Double(window.safeAreaInsets.top),
+                windowBottomInset: Double(window.safeAreaInsets.bottom),
+                viewMinYInWindow: Double(frameInWindow.minY),
+                viewMaxYInWindow: Double(frameInWindow.maxY),
+                windowHeight: Double(window.bounds.height)
+            )
+            topInset = CGFloat(vertical.top)
+            bottomInset = CGFloat(vertical.bottom)
         } else {
             topInset = view.safeAreaInsets.top
             bottomInset = view.safeAreaInsets.bottom
@@ -282,13 +290,19 @@ public final class HeaderViewController: UIViewController {
     }
 
     private func applyInitialHeaderLayout() {
-        let headerBaseHeight = headerViewHeight + view.safeAreaInsets.top + topInset
-        let headerEffectiveHeight = max(headerBaseHeight, view.safeAreaInsets.top + minimumHeaderHeight)
-        if headerTopConstraint.constant != 0 {
-            headerTopConstraint.constant = 0
+        let initial = HeaderLayout.initial(
+            inset: Double(topInset),
+            minimumHeaderHeight: Double(minimumHeaderHeight),
+            headerHeight: Double(headerViewHeight),
+            safeAreaTop: Double(view.safeAreaInsets.top)
+        )
+        let topConstant = CGFloat(initial.topConstant)
+        let bottomConstant = CGFloat(initial.bottomConstant)
+        if headerTopConstraint.constant != topConstant {
+            headerTopConstraint.constant = topConstant
         }
-        if headerBottomConstraint.constant != headerEffectiveHeight {
-            headerBottomConstraint.constant = headerEffectiveHeight
+        if headerBottomConstraint.constant != bottomConstant {
+            headerBottomConstraint.constant = bottomConstant
         }
     }
 
@@ -302,11 +316,7 @@ public final class HeaderViewController: UIViewController {
             safeAreaTop: view.safeAreaInsets.top,
             contentViewTopOffset: contentViewTopOffset
         )
-        headerViewLayoutCoordinator.applyLayout(
-            state: layoutState.state,
-            headerEffectiveHeight: layoutState.headerEffectiveHeight,
-            maxHeaderShift: layoutState.maxHeaderShift
-        )
+        headerViewLayoutCoordinator.applyLayout(layoutState)
         scrollState = ScrollState(from: layoutState.state)
     }
     

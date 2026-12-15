@@ -1,3 +1,4 @@
+import HeaderCore
 public import UIKit
 
 @MainActor
@@ -7,23 +8,6 @@ protocol HeaderViewDelegate: AnyObject {
 }
 
 public final class HeaderView: UIView {
-    private struct LayoutMetrics: Equatable {
-        let width: CGFloat
-        let bannerHeight: CGFloat
-        let contentHeight: CGFloat
-        let paletteHeight: CGFloat
-
-        var totalHeight: CGFloat {
-            bannerHeight + contentHeight + paletteHeight
-        }
-
-        func isApproximatelyEqual(to other: LayoutMetrics, tolerance: CGFloat = 0.5) -> Bool {
-            abs(bannerHeight - other.bannerHeight) <= tolerance
-                && abs(contentHeight - other.contentHeight) <= tolerance
-                && abs(paletteHeight - other.paletteHeight) <= tolerance
-        }
-    }
-
     private let stackView = ObservedStackView()
     private var _bannerView: UIView = EmptyView()
     private var _contentView: UIView = EmptyView()
@@ -60,7 +44,7 @@ public final class HeaderView: UIView {
     public override func layoutSubviews() {
         super.layoutSubviews()
         let width = bounds.width
-        if cachedMetrics == nil || abs((cachedMetrics?.width ?? 0) - width) > 0.5 {
+        if cachedMetrics == nil || abs((cachedMetrics?.width ?? 0) - Double(width)) > 0.5 {
             notifyLayoutHeightChangeIfNeeded()
         }
     }
@@ -78,15 +62,15 @@ public final class HeaderView: UIView {
     }
 
     func headerViewHeight(for width: CGFloat) -> CGFloat {
-        layoutMetrics(for: width).totalHeight
+        CGFloat(layoutMetrics(for: width).totalHeight)
     }
 
     func contentViewTopOffset(for width: CGFloat) -> CGFloat {
-        layoutMetrics(for: width).bannerHeight
+        CGFloat(layoutMetrics(for: width).bannerHeight)
     }
 
     func paletteHeight(for width: CGFloat) -> CGFloat {
-        layoutMetrics(for: width).paletteHeight
+        CGFloat(layoutMetrics(for: width).paletteHeight)
     }
 
     private func layoutMetrics(for width: CGFloat, forceRecalculate: Bool = false) -> LayoutMetrics {
@@ -95,14 +79,14 @@ public final class HeaderView: UIView {
         }
         if !forceRecalculate,
            let cachedMetrics,
-           abs(cachedMetrics.width - width) <= 0.5 {
+           abs(cachedMetrics.width - Double(width)) <= 0.5 {
             return cachedMetrics
         }
         let metrics = LayoutMetrics(
-            width: width,
-            bannerHeight: fittingHeight(of: _bannerView, for: width),
-            contentHeight: fittingHeight(of: _contentView, for: width),
-            paletteHeight: fittingHeight(of: _paletteView, for: width)
+            width: Double(width),
+            bannerHeight: Double(fittingHeight(of: _bannerView, for: width)),
+            contentHeight: Double(fittingHeight(of: _contentView, for: width)),
+            paletteHeight: Double(fittingHeight(of: _paletteView, for: width))
         )
         cachedMetrics = metrics
         return metrics

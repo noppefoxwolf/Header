@@ -1,6 +1,12 @@
 import UIKit
 public import SwiftUI
 
+enum HeaderSlot: Hashable {
+    case banner
+    case content
+    case palette
+}
+
 @MainActor
 @Observable
 final class LayoutAttributes {
@@ -51,39 +57,73 @@ extension HeaderViewController {
     public func setHeaderBannerView<ContentView: View>(
         _ content: ContentView,
     ) {
-        let hostingController = UIHostingController(
-            rootView: LayoutAttributesView(rootView: content, ignoreSafeAreaPadding: [.bottom]).environment(layoutAttributes)
-        )
-        hostingController.safeAreaRegions = []
-        hostingController.sizingOptions = .intrinsicContentSize
-        addChild(hostingController)
-        headerView.bannerView = hostingController.view!
-        hostingController.didMove(toParent: self)
+        replaceHeaderHostingController(
+            content,
+            ignoreSafeAreaPadding: [.bottom],
+            slot: .banner
+        ) { [weak self] view in
+            self?.headerView.bannerView = view
+        }
     }
     
     public func setHeaderContentView<ContentView: View>(
         _ content: ContentView,
     ) {
-        let hostingController = UIHostingController(
-            rootView: LayoutAttributesView(rootView: content, ignoreSafeAreaPadding: [.top, .bottom]).environment(layoutAttributes)
-        )
-        hostingController.safeAreaRegions = []
-        hostingController.sizingOptions = .intrinsicContentSize
-        addChild(hostingController)
-        headerView.contentView = hostingController.view!
-        hostingController.didMove(toParent: self)
+        replaceHeaderHostingController(
+            content,
+            ignoreSafeAreaPadding: [.top, .bottom],
+            slot: .content
+        ) { [weak self] view in
+            self?.headerView.contentView = view
+        }
     }
 
     public func setHeaderPaletteView<ContentView: View>(
         _ content: ContentView,
     ) {
+        replaceHeaderHostingController(
+            content,
+            ignoreSafeAreaPadding: [.top, .bottom],
+            slot: .palette
+        ) { [weak self] view in
+            self?.headerView.paletteView = view
+        }
+    }
+
+    private func replaceHeaderHostingController<ContentView: View>(
+        _ content: ContentView,
+        ignoreSafeAreaPadding: Edge.Set,
+        slot: HeaderSlot,
+        assignView: (UIView) -> Void
+    ) {
+        detachHeaderHostingController(for: slot)
+
         let hostingController = UIHostingController(
-            rootView: LayoutAttributesView(rootView: content, ignoreSafeAreaPadding: [.top, .bottom]).environment(layoutAttributes)
+            rootView: LayoutAttributesView(
+                rootView: content,
+                ignoreSafeAreaPadding: ignoreSafeAreaPadding
+            ).environment(layoutAttributes)
         )
         hostingController.safeAreaRegions = []
         hostingController.sizingOptions = .intrinsicContentSize
+        hostingController.view.backgroundColor = .clear
         addChild(hostingController)
-        headerView.paletteView = hostingController.view!
+        hostedHeaderControllers[slot] = hostingController
+        assignView(hostingController.view!)
         hostingController.didMove(toParent: self)
+    }
+
+    func detachHeaderHostingController(for slot: HeaderSlot) {
+        guard let existing = hostedHeaderControllers.removeValue(forKey: slot) else { return }
+        existing.willMove(toParent: nil)
+        existing.viewIfLoaded?.removeFromSuperview()
+        existing.removeFromParent()
+    }
+
+    func detachHeaderHostingController(matching subview: UIView) {
+        guard let slot = hostedHeaderControllers.first(where: { $0.value.viewIfLoaded === subview })?.key else {
+            return
+        }
+        detachHeaderHostingController(for: slot)
     }
 }

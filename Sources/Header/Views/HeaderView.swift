@@ -1,16 +1,35 @@
-import UIKit
+public import UIKit
 
 @MainActor
 protocol HeaderViewDelegate: AnyObject {
     func headerViewDidChangeLayoutHeight(_ headerView: HeaderView)
+    func headerView(_ headerView: HeaderView, didRemoveSubview subview: UIView)
 }
 
 public final class HeaderView: UIView {
+    private struct LayoutMetrics: Equatable {
+        let width: CGFloat
+        let bannerHeight: CGFloat
+        let contentHeight: CGFloat
+        let paletteHeight: CGFloat
+
+        var totalHeight: CGFloat {
+            bannerHeight + contentHeight + paletteHeight
+        }
+
+        func isApproximatelyEqual(to other: LayoutMetrics, tolerance: CGFloat = 0.5) -> Bool {
+            abs(bannerHeight - other.bannerHeight) <= tolerance
+                && abs(contentHeight - other.contentHeight) <= tolerance
+                && abs(paletteHeight - other.paletteHeight) <= tolerance
+        }
+    }
+
     private let stackView = ObservedStackView()
     private var _bannerView: UIView = EmptyView()
     private var _contentView: UIView = EmptyView()
     private var _paletteView: UIView = EmptyView()
-    private var lastReportedHeaderHeight: CGFloat?
+    private var cachedMetrics: LayoutMetrics?
+    private var lastReportedMetrics: LayoutMetrics?
 
     weak var delegate: (any HeaderViewDelegate)?
 
@@ -46,27 +65,44 @@ public final class HeaderView: UIView {
     private func notifyLayoutHeightChangeIfNeeded() {
         let width = bounds.width
         guard width.isFinite, width > 0 else { return }
-        let currentHeight = headerViewHeight(for: width)
-        if let lastHeight = lastReportedHeaderHeight, abs(lastHeight - currentHeight) <= 0.5 {
+        let currentMetrics = layoutMetrics(for: width, forceRecalculate: true)
+        if let lastMetrics = lastReportedMetrics,
+           lastMetrics.isApproximatelyEqual(to: currentMetrics) {
             return
         }
-        lastReportedHeaderHeight = currentHeight
+        lastReportedMetrics = currentMetrics
         delegate?.headerViewDidChangeLayoutHeight(self)
     }
 
     func headerViewHeight(for width: CGFloat) -> CGFloat {
-        let bannerHeight = fittingHeight(of: _bannerView, for: width)
-        let contentHeight = fittingHeight(of: _contentView, for: width)
-        let paletteHeight = fittingHeight(of: _paletteView, for: width)
-        return bannerHeight + contentHeight + paletteHeight
+        layoutMetrics(for: width).totalHeight
     }
 
     func contentViewTopOffset(for width: CGFloat) -> CGFloat {
-        fittingHeight(of: _bannerView, for: width)
+        layoutMetrics(for: width).bannerHeight
     }
 
     func paletteHeight(for width: CGFloat) -> CGFloat {
-        fittingHeight(of: _paletteView, for: width)
+        layoutMetrics(for: width).paletteHeight
+    }
+
+    private func layoutMetrics(for width: CGFloat, forceRecalculate: Bool = false) -> LayoutMetrics {
+        guard width.isFinite, width > 0 else {
+            return LayoutMetrics(width: 0, bannerHeight: 0, contentHeight: 0, paletteHeight: 0)
+        }
+        if !forceRecalculate,
+           let cachedMetrics,
+           abs(cachedMetrics.width - width) <= 0.5 {
+            return cachedMetrics
+        }
+        let metrics = LayoutMetrics(
+            width: width,
+            bannerHeight: fittingHeight(of: _bannerView, for: width),
+            contentHeight: fittingHeight(of: _contentView, for: width),
+            paletteHeight: fittingHeight(of: _paletteView, for: width)
+        )
+        cachedMetrics = metrics
+        return metrics
     }
 
     private func fittingHeight(of view: UIView, for width: CGFloat) -> CGFloat {
@@ -126,32 +162,42 @@ public final class HeaderView: UIView {
     private func setBannerView(_ newView: UIView) {
         guard newView !== _bannerView else { return }
 
-        stackView.replaceArrangedSubview(_bannerView, with: newView, after: _bannerView, fallbackIndex: 0)
+        let oldView = _bannerView
+        stackView.replaceArrangedSubview(oldView, with: newView, after: oldView, fallbackIndex: 0)
         _bannerView = newView
+        cachedMetrics = nil
 
         newView.setContentHuggingPriority(.defaultLow, for: .vertical)
         newView.insetsLayoutMarginsFromSafeArea = false
+        delegate?.headerView(self, didRemoveSubview: oldView)
         setNeedsLayout()
     }
 
     private func setContentView(_ newView: UIView) {
         guard newView !== _contentView else { return }
 
-        stackView.replaceArrangedSubview(_contentView, with: newView, after: _bannerView, fallbackIndex: 1)
+        let oldView = _contentView
+        stackView.replaceArrangedSubview(oldView, with: newView, after: _bannerView, fallbackIndex: 1)
         _contentView = newView
+        cachedMetrics = nil
 
         newView.setContentHuggingPriority(.defaultHigh, for: .vertical)
         newView.insetsLayoutMarginsFromSafeArea = false
+        delegate?.headerView(self, didRemoveSubview: oldView)
         setNeedsLayout()
     }
     
     private func setPaletteView(_ newView: UIView) {
         guard newView !== _paletteView else { return }
 
-        stackView.replaceArrangedSubview(_paletteView, with: newView, after: _contentView, fallbackIndex: 1)
+        let oldView = _paletteView
+        stackView.replaceArrangedSubview(oldView, with: newView, after: _contentView, fallbackIndex: 2)
         _paletteView = newView
+        cachedMetrics = nil
 
         newView.setContentHuggingPriority(.defaultHigh, for: .vertical)
+        newView.insetsLayoutMarginsFromSafeArea = false
+        delegate?.headerView(self, didRemoveSubview: oldView)
         setNeedsLayout()
     }
     
@@ -171,28 +217,28 @@ public final class HeaderView: UIView {
             return super.hitTest(point, with: event)
         }
         let pointInContent = convert(point, to: contentView)
-        if descendantHitExists(in: contentView, at: pointInContent, with: event) {
-            return contentView
+        if let hitView = descendantHitView(in: contentView, at: pointInContent, with: event) {
+            return hitView
         }
         return super.hitTest(point, with: event)
     }
     
-    private func descendantHitExists(in view: UIView, at pointInView: CGPoint, with event: UIEvent?) -> Bool {
+    private func descendantHitView(in view: UIView, at pointInView: CGPoint, with event: UIEvent?) -> UIView? {
         for subview in view.subviews.reversed() {
             guard subview.isUserInteractionEnabled,
                   !subview.isHidden,
                   subview.alpha > 0.01 else { continue }
 
             let pointInSubview = view.convert(pointInView, to: subview)
-            guard subview.bounds.contains(pointInSubview) else { continue }
-            if subview.hitTest(pointInSubview, with: event) != nil {
-                return true
+            if let hitView = subview.hitTest(pointInSubview, with: event) {
+                return hitView
             }
-            if descendantHitExists(in: subview, at: pointInSubview, with: event) {
-                return true
+            if !subview.clipsToBounds,
+               let hitView = descendantHitView(in: subview, at: pointInSubview, with: event) {
+                return hitView
             }
         }
-        return false
+        return nil
     }
 }
 

@@ -17,18 +17,18 @@ final class PagerPageViewController: Pager.PageViewController {
 
 extension PagerPageViewController: Pager.PageViewControllerDelegate {
     func willTransition(to pendingViewControllers: [UIViewController]) {
-        print("willTransition")
+        guard let headerViewController else { return }
         pendingViewControllers.forEach {
             $0.loadViewIfNeeded()
         }
         let scrollView = pendingViewControllers.compactMap({ $0.contentScrollView(for: .top) }).first
-        scrollView?.willMove(to: headerViewController!)
+        scrollView?.willMove(to: headerViewController)
     }
     
     func didFinishTransition(_ pageViewController: Pager.PageViewController) {
-        print("didFinishTransition")
+        guard let headerViewController else { return }
         let scrollView = contentScrollView(for: .top)
-        scrollView?.didMove(to: headerViewController!)
+        scrollView?.didMove(to: headerViewController)
     }
 }
 

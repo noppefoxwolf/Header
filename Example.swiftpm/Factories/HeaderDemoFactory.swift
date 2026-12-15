@@ -33,16 +33,6 @@ enum HeaderDemoFactory {
         case viewController(UIViewController)
     }
 
-    private static func makeHostingController<Content: View>(
-        rootView: Content
-    ) -> UIHostingController<Content> {
-        let hostingController = UIHostingController(rootView: rootView)
-        hostingController.safeAreaRegions = []
-        hostingController.sizingOptions = .intrinsicContentSize
-        hostingController.view.backgroundColor = .clear
-        return hostingController
-    }
-
     private static func addChild(
         _ child: UIViewController,
         to parent: UIViewController,
@@ -58,11 +48,10 @@ enum HeaderDemoFactory {
         in headerViewController: HeaderViewController,
         palette: Palette
     ) {
-        let resolvedPalette: ResolvedPalette
         switch palette {
         case .automatic:
             if let vc = rootViewController as? PagerPageViewController {
-                resolvedPalette = .view(PageTabBar(state: vc.state))
+                headerViewController.headerView.paletteView = PageTabBar(state: vc.state)
             } else {
                 let onSelectPage: ((Int) -> Void)?
                 if let pageViewController = rootViewController as? PageViewController {
@@ -72,20 +61,10 @@ enum HeaderDemoFactory {
                 } else {
                     onSelectPage = nil
                 }
-                let paletteHostingController = makeHostingController(
-                    rootView: HeaderPaletteView(onSelectPage: onSelectPage)
+                headerViewController.setHeaderPaletteView(
+                    HeaderPaletteView(onSelectPage: onSelectPage)
                 )
-                resolvedPalette = .viewController(paletteHostingController)
             }
-        case .none:
-            resolvedPalette = .none
-        case .view(let paletteView):
-            resolvedPalette = .view(paletteView)
-        case .viewController(let paletteViewController):
-            resolvedPalette = .viewController(paletteViewController)
-        }
-
-        switch resolvedPalette {
         case .none:
             break
         case .view(let paletteView):
@@ -95,11 +74,5 @@ enum HeaderDemoFactory {
                 headerViewController.headerView.paletteView = paletteViewController.view
             }
         }
-    }
-
-    private enum ResolvedPalette {
-        case none
-        case view(UIView)
-        case viewController(UIViewController)
     }
 }

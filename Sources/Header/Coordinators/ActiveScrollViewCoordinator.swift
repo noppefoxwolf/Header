@@ -28,6 +28,7 @@ final class ActiveScrollViewCoordinator {
         // Cancel previous subscription to avoid multiple sinks.
         activeScrollViewOffsetCancellable?.cancel()
         activeScrollViewOffsetCancellable = scrollView.publisher(for: \.contentOffset)
+            .removeDuplicates()
             .sink { [weak self, weak scrollView] _ in
                 guard let self = self, let scrollView = scrollView else { return }
                 self.onContentOffsetChange(scrollView)

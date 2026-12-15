@@ -83,17 +83,21 @@ extension PageViewController: UIPageViewControllerDataSource {
 
 extension PageViewController: UIPageViewControllerDelegate {
     func pageViewController(_ pageViewController: UIPageViewController, willTransitionTo pendingViewControllers: [UIViewController]) {
-        let scrollView = pendingViewControllers.compactMap({ $0.contentScrollView(for: .top) })[0]
-        scrollView.willMove(to: headerViewController!)
+        guard let headerViewController,
+              let scrollView = pendingViewControllers.compactMap({ $0.contentScrollView(for: .top) }).first else {
+            return
+        }
+        scrollView.willMove(to: headerViewController)
     }
     
     func pageViewController(_ pageViewController: UIPageViewController, didFinishAnimating finished: Bool, previousViewControllers: [UIViewController], transitionCompleted completed: Bool) {
+        guard let headerViewController else { return }
         guard completed else {
-            currentViewController?.contentScrollView(for: .top)?.didCancelMove(to: headerViewController!)
+            currentViewController?.contentScrollView(for: .top)?.didCancelMove(to: headerViewController)
             return
         }
         if let scrollView = currentViewController?.contentScrollView(for: .top) {
-            scrollView.didMove(to: headerViewController!)
+            scrollView.didMove(to: headerViewController)
         }
     }
 }

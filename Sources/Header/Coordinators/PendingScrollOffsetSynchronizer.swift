@@ -3,6 +3,10 @@ import Combine
 
 @MainActor
 final class PendingScrollOffsetSynchronizer {
+    private struct WeakScrollViewBox {
+        weak var scrollView: UIScrollView?
+    }
+
     private enum PendingOffsetSynchronization {
         case matchCurrent(offsetY: CGFloat)
         case clamp(minimumOffsetY: CGFloat)
@@ -68,13 +72,16 @@ final class PendingScrollOffsetSynchronizer {
 
     func startObservingPendingScrollOffsets(_ pendingScrollViews: [UIScrollView]) {
         stopObservingPendingScrollOffsets()
+        let weakBoxes = pendingScrollViews.map { WeakScrollViewBox(scrollView: $0) }
         for pendingScrollView in pendingScrollViews {
             pendingScrollView.publisher(for: \.contentOffset)
                 .removeDuplicates()
-                .sink { [weak self, weak pendingScrollView] contentOffset in
-                    guard let self = self, pendingScrollView != nil else { return }
+                .sink { [weak self, weak pendingScrollView] _ in
+                    guard let self, pendingScrollView != nil else { return }
                     guard !self.isSynchronizingPendingOffsets else { return }
-                    self.synchronizePendingScrollOffsets(pendingScrollViews)
+                    let liveScrollViews = weakBoxes.compactMap(\.scrollView)
+                    guard !liveScrollViews.isEmpty else { return }
+                    self.synchronizePendingScrollOffsets(liveScrollViews)
                 }
                 .store(in: &pendingContentOffsetCancellables)
         }

@@ -1,8 +1,15 @@
-import UIKit
+public import UIKit
 
 extension UIViewController {
     public var headerViewController: HeaderViewController? {
-        parent as? HeaderViewController
+        var current = parent
+        while let controller = current {
+            if let headerViewController = controller as? HeaderViewController {
+                return headerViewController
+            }
+            current = controller.parent
+        }
+        return nil
     }
 }
 

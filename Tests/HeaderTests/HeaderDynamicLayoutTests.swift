@@ -132,7 +132,7 @@ struct HeaderDynamicLayoutTests {
     }
 
     @Test
-    func swiftUIHostingContentViewAsyncLoadDoesNotOverlapBannerOrPalette() async {
+    func swiftUIHostingContentViewAsyncLoadDoesNotOverlapBannerOrPalette() async throws {
         let state = AsyncProfileState()
         let rootVC = ScrollableRootViewController()
         let headerVC = HeaderViewController(rootViewController: rootVC)
@@ -153,30 +153,31 @@ struct HeaderDynamicLayoutTests {
         headerVC.view.setNeedsLayout()
         headerVC.view.layoutIfNeeded()
 
-        let initialContentHeight = headerVC.headerView.contentView.frame.height
+        let contentView = try #require(headerVC.headerView.contentView)
+        let initialContentHeight = contentView.frame.height
         #expect(initialContentHeight == 0)
 
         // Simulate async data arrival (like GRDB observeAccount)
         state.isLoaded = true
         for _ in 0..<200 {
             window.layoutIfNeeded()
-            if headerVC.headerView.contentView.frame.height > 100 {
+            if contentView.frame.height > 100 {
                 break
             }
             try? await Task.sleep(for: .milliseconds(10))
         }
         window.layoutIfNeeded()
 
-        let expectedContentHeight = headerVC.headerView.contentView.systemLayoutSizeFitting(
+        let expectedContentHeight = contentView.systemLayoutSizeFitting(
             CGSize(width: 390, height: UIView.layoutFittingCompressedSize.height),
             withHorizontalFittingPriority: .required,
             verticalFittingPriority: .fittingSizeLevel
         ).height
 
         #expect(expectedContentHeight > 100)
-        #expect(abs(headerVC.headerView.contentView.frame.height - expectedContentHeight) <= 1)
+        #expect(abs(contentView.frame.height - expectedContentHeight) <= 1)
         #expect(abs(bannerView.frame.height - 130) <= 1)
-        #expect(abs(headerVC.headerView.contentView.frame.minY - bannerView.frame.maxY) <= 1)
-        #expect(abs(paletteView.frame.minY - headerVC.headerView.contentView.frame.maxY) <= 1)
+        #expect(abs(contentView.frame.minY - bannerView.frame.maxY) <= 1)
+        #expect(abs(paletteView.frame.minY - contentView.frame.maxY) <= 1)
     }
 }

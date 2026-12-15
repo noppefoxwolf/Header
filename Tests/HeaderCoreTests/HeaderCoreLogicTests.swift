@@ -12,7 +12,7 @@ struct HeaderCoreLogicTests {
             safeAreaTop: 59,
             contentViewTopOffset: 0
         )
-        #expect(initial == .shrinking(adjustedTopOffset: 0, isContentViewOverlappingSafeArea: false))
+        #expect(initial == .shrinking(isContentViewOverlappingSafeArea: false))
 
         let scrolled = ScrollState(
             adjustedTopOffset: 10,
@@ -20,7 +20,7 @@ struct HeaderCoreLogicTests {
             safeAreaTop: 59,
             contentViewTopOffset: 0
         )
-        #expect(scrolled == .shrinking(adjustedTopOffset: 10, isContentViewOverlappingSafeArea: true))
+        #expect(scrolled == .shrinking(isContentViewOverlappingSafeArea: true))
 
         let stretched = ScrollState(
             adjustedTopOffset: -20,
@@ -28,7 +28,7 @@ struct HeaderCoreLogicTests {
             safeAreaTop: 59,
             contentViewTopOffset: 0
         )
-        #expect(stretched == .stretched(adjustedTopOffset: -20))
+        #expect(stretched == .stretched)
     }
 
     @Test
@@ -39,7 +39,7 @@ struct HeaderCoreLogicTests {
             safeAreaTop: 50,
             contentViewTopOffset: 120
         )
-        #expect(stretched == .stretched(adjustedTopOffset: -10))
+        #expect(stretched == .stretched)
 
         let beforeOverlap = ScrollState(
             adjustedTopOffset: 0,
@@ -47,7 +47,7 @@ struct HeaderCoreLogicTests {
             safeAreaTop: 50,
             contentViewTopOffset: 120
         )
-        #expect(beforeOverlap == .shrinking(adjustedTopOffset: 0, isContentViewOverlappingSafeArea: false))
+        #expect(beforeOverlap == .shrinking(isContentViewOverlappingSafeArea: false))
 
         let overlapping = ScrollState(
             adjustedTopOffset: 70,
@@ -55,7 +55,7 @@ struct HeaderCoreLogicTests {
             safeAreaTop: 50,
             contentViewTopOffset: 120
         )
-        #expect(overlapping == .shrinking(adjustedTopOffset: 70, isContentViewOverlappingSafeArea: true))
+        #expect(overlapping == .shrinking(isContentViewOverlappingSafeArea: true))
 
         let pinned = ScrollState(
             adjustedTopOffset: 200,
@@ -68,8 +68,6 @@ struct HeaderCoreLogicTests {
 
     @Test
     func headerLayoutCalculatesConstraintsForAllStates() {
-        // headerHeight=364, safeAreaTop=59, inset=-59, minimumHeaderHeight=44
-        // headerEffectiveHeight = max(364, 103) = 364, maxHeaderShift = 261
         let stretched = HeaderLayout.calculate(
             contentOffsetY: -394,
             adjustedContentInsetTop: 364,
@@ -79,7 +77,8 @@ struct HeaderCoreLogicTests {
             safeAreaTop: 59,
             contentViewTopOffset: 120
         )
-        #expect(stretched.state == .stretched(adjustedTopOffset: -30))
+        #expect(stretched.state == .stretched)
+        #expect(stretched.adjustedTopOffset == -30)
         #expect(stretched.topConstant == 0)
         #expect(stretched.bottomConstant == 394)
 
@@ -92,7 +91,8 @@ struct HeaderCoreLogicTests {
             safeAreaTop: 59,
             contentViewTopOffset: 120
         )
-        #expect(shrinking.state == .shrinking(adjustedTopOffset: 100, isContentViewOverlappingSafeArea: true))
+        #expect(shrinking.state == .shrinking(isContentViewOverlappingSafeArea: true))
+        #expect(shrinking.adjustedTopOffset == 100)
         #expect(shrinking.topConstant == -100)
         #expect(shrinking.bottomConstant == 264)
 

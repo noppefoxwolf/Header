@@ -1,4 +1,4 @@
-import HeaderCore
+internal import HeaderCore
 public import UIKit
 
 @MainActor
@@ -17,19 +17,19 @@ public final class HeaderView: UIView {
 
     weak var delegate: (any HeaderViewDelegate)?
 
-    public var bannerView: UIView {
-        get { _bannerView }
-        set { setBannerView(newValue) }
+    public var bannerView: UIView? {
+        get { _bannerView is EmptyView ? nil : _bannerView }
+        set { setBannerView(newValue ?? EmptyView()) }
     }
     
-    public var contentView: UIView {
-        get { _contentView }
-        set { setContentView(newValue) }
+    public var contentView: UIView? {
+        get { _contentView is EmptyView ? nil : _contentView }
+        set { setContentView(newValue ?? EmptyView()) }
     }
 
-    public var paletteView: UIView {
-        get { _paletteView }
-        set { setPaletteView(newValue) }
+    public var paletteView: UIView? {
+        get { _paletteView is EmptyView ? nil : _paletteView }
+        set { setPaletteView(newValue ?? EmptyView()) }
     }
     
     override init(frame: CGRect) {
@@ -188,6 +188,7 @@ public final class HeaderView: UIView {
         setNeedsLayout()
     }
     
+    /// Extends hit-testing to UIKit subviews extending outside an unclipped `contentView` (`clipsToBounds == false`).
     public var extendsContentViewHitArea: Bool = false
 
     public override func hitTest(_ point: CGPoint, with event: UIEvent?) -> UIView? {
@@ -198,14 +199,14 @@ public final class HeaderView: UIView {
         guard isUserInteractionEnabled,
               !isHidden,
               alpha > 0.01,
-              contentView.isUserInteractionEnabled,
-              !contentView.isHidden,
-              !contentView.clipsToBounds,
-              contentView.alpha > 0.01 else {
+              _contentView.isUserInteractionEnabled,
+              !_contentView.isHidden,
+              !_contentView.clipsToBounds,
+              _contentView.alpha > 0.01 else {
             return super.hitTest(point, with: event)
         }
-        let pointInContent = convert(point, to: contentView)
-        if let hitView = descendantHitView(in: contentView, at: pointInContent, with: event) {
+        let pointInContent = convert(point, to: _contentView)
+        if let hitView = descendantHitView(in: _contentView, at: pointInContent, with: event) {
             return hitView
         }
         return super.hitTest(point, with: event)

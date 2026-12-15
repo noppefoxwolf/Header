@@ -24,11 +24,7 @@ final class PageViewController: UIPageViewController {
         if let targetViewController = pages.first {
             setViewControllers([targetViewController], direction: .forward, animated: false) { [weak self] finished in
                 guard let self, finished, let headerViewController else { return }
-                if let contentScrollView = targetViewController.contentScrollView(for: .top) {
-                    contentScrollView.didMove(to: headerViewController)
-                } else {
-                    headerViewController.clearActiveScrollView()
-                }
+                headerViewController.didFinishTransition(to: targetViewController.contentScrollView(for: .top))
             }
         }
     }
@@ -52,15 +48,11 @@ final class PageViewController: UIPageViewController {
         targetViewController.loadViewIfNeeded()
         let contentScrollView = targetViewController.contentScrollView(for: .top)
         if let headerViewController, let contentScrollView {
-            contentScrollView.willMove(to: headerViewController)
+            headerViewController.willTransition(to: contentScrollView)
         }
         setViewControllers([targetViewController], direction: direction, animated: animated) { [weak self] finished in
             guard let self, finished, let headerViewController else { return }
-            if let contentScrollView {
-                contentScrollView.didMove(to: headerViewController)
-            } else {
-                headerViewController.clearActiveScrollView()
-            }
+            headerViewController.didFinishTransition(to: contentScrollView)
         }
     }
 }
@@ -81,22 +73,20 @@ extension PageViewController: UIPageViewControllerDataSource {
 
 extension PageViewController: UIPageViewControllerDelegate {
     func pageViewController(_ pageViewController: UIPageViewController, willTransitionTo pendingViewControllers: [UIViewController]) {
-        guard let headerViewController,
-              let scrollView = pendingViewControllers.compactMap({ $0.contentScrollView(for: .top) }).first else {
-            return
+        guard let headerViewController else { return }
+        let scrollViews = pendingViewControllers.compactMap { $0.contentScrollView(for: .top) }
+        if !scrollViews.isEmpty {
+            headerViewController.willTransition(to: scrollViews)
         }
-        scrollView.willMove(to: headerViewController)
     }
     
     func pageViewController(_ pageViewController: UIPageViewController, didFinishAnimating finished: Bool, previousViewControllers: [UIViewController], transitionCompleted completed: Bool) {
         guard let headerViewController else { return }
         guard completed else {
-            currentViewController?.contentScrollView(for: .top)?.didCancelMove(to: headerViewController)
+            headerViewController.didCancelTransition()
             return
         }
-        if let scrollView = currentViewController?.contentScrollView(for: .top) {
-            scrollView.didMove(to: headerViewController)
-        }
+        headerViewController.didFinishTransition(to: currentViewController?.contentScrollView(for: .top))
     }
 }
 

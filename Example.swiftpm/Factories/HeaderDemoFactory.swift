@@ -33,16 +33,6 @@ enum HeaderDemoFactory {
         case viewController(UIViewController)
     }
 
-    private static func addChild(
-        _ child: UIViewController,
-        to parent: UIViewController,
-        attach: () -> Void
-    ) {
-        parent.addChild(child)
-        attach()
-        child.didMove(toParent: parent)
-    }
-
     private static func configurePalette(
         for rootViewController: UIViewController,
         in headerViewController: HeaderViewController,
@@ -70,9 +60,7 @@ enum HeaderDemoFactory {
         case .view(let paletteView):
             headerViewController.headerView.paletteView = paletteView
         case .viewController(let paletteViewController):
-            addChild(paletteViewController, to: headerViewController) {
-                headerViewController.headerView.paletteView = paletteViewController.view
-            }
+            headerViewController.setHeaderPalette(paletteViewController)
         }
     }
 }

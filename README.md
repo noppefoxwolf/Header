@@ -8,13 +8,13 @@ A stretch header container for UIKit. The header expands and contracts with scro
 - The header expands when the user pulls down.
 - `HeaderView` stacks `bannerView`, `contentView`, and `paletteView` for flexible layouts.
 - Supports SwiftUI views directly via `setHeaderBannerView`, `setHeaderContentView`, and `setHeaderPaletteView`.
-- Optional hit-area extension (`headerView.extendsContentViewHitArea`) for controls overlapping outside `contentView`.
-- Syncs scroll positions when switching pages (via `willMove` / `didMove`).
+- Optional hit-area extension (`headerView.extendsContentViewHitArea`) for UIKit controls overlapping outside an unclipped `contentView` (`clipsToBounds == false`).
+- Syncs scroll positions when switching pages (via `willMove` / `didMove` / `didCancelMove` and `clearActiveScrollView()`).
 - Exposes scroll state changes via `HeaderViewControllerDelegate`.
 
 ## Requirements
 - iOS 18+
-- Swift 6
+- Swift 6.2+
 
 ## Installation (Swift Package Manager)
 In Xcode, use “Add Packages” to add this repository, then select the `Header` target.

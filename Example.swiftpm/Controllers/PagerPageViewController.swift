@@ -8,10 +8,6 @@ final class PagerPageViewController: Pager.PageViewController {
         super.viewDidLoad()
         delegate = self
         navigationItem.rightBarButtonItem = UIBarButtonItem(title: "Edit")
-        
-//        if #available(iOS 26.0, *) {
-//            collectionView.topEdgeEffect.isHidden = true
-//        }
     }
 }
 
@@ -27,8 +23,11 @@ extension PagerPageViewController: Pager.PageViewControllerDelegate {
     
     func didFinishTransition(_ pageViewController: Pager.PageViewController) {
         guard let headerViewController else { return }
-        let scrollView = contentScrollView(for: .top)
-        scrollView?.didMove(to: headerViewController)
+        if let scrollView = contentScrollView(for: .top) {
+            scrollView.didMove(to: headerViewController)
+        } else {
+            headerViewController.clearActiveScrollView()
+        }
     }
 }
 

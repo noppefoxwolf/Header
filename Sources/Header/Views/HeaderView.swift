@@ -59,7 +59,10 @@ public final class HeaderView: UIView {
 
     public override func layoutSubviews() {
         super.layoutSubviews()
-        notifyLayoutHeightChangeIfNeeded()
+        let width = bounds.width
+        if cachedMetrics == nil || abs((cachedMetrics?.width ?? 0) - width) > 0.5 {
+            notifyLayoutHeightChangeIfNeeded()
+        }
     }
 
     private func notifyLayoutHeightChangeIfNeeded() {
@@ -213,6 +216,7 @@ public final class HeaderView: UIView {
               alpha > 0.01,
               contentView.isUserInteractionEnabled,
               !contentView.isHidden,
+              !contentView.clipsToBounds,
               contentView.alpha > 0.01 else {
             return super.hitTest(point, with: event)
         }

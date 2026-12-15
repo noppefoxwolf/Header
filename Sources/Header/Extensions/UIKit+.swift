@@ -26,3 +26,9 @@ extension UIScrollView {
         headerViewController.didCancelTransition()
     }
 }
+
+extension Sequence where Element == UIScrollView {
+    public func willMove(to headerViewController: HeaderViewController) {
+        headerViewController.willTransition(to: Array(self))
+    }
+}

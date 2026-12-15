@@ -6,7 +6,7 @@ final class AdditionalSafeAreaInsetsCoordinator {
     private var contentSizeCancellables: [ObjectIdentifier: AnyCancellable] = [:]
     private var contentHeights: [ObjectIdentifier: CGFloat] = [:]
     private var currentBottomInsetValue: CGFloat = 0
-    private unowned let rootViewController: UIViewController
+    private weak var rootViewController: UIViewController?
     private let inset: () -> CGFloat
     private let headerViewHeight: () -> CGFloat
     private let minimumHeaderHeight: () -> CGFloat
@@ -65,6 +65,7 @@ final class AdditionalSafeAreaInsetsCoordinator {
         let id = ObjectIdentifier(scrollView)
         contentHeights[id] = scrollView.contentSize.height
         contentSizeCancellables[id] = scrollView.publisher(for: \.contentSize)
+            .dropFirst()
             .removeDuplicates()
             .sink { [weak self, weak scrollView] contentSize in
                 guard let self = self, scrollView != nil else { return }
@@ -84,6 +85,7 @@ final class AdditionalSafeAreaInsetsCoordinator {
     }
 
     private func applyInsets() {
+        guard let rootViewController else { return }
         let topInset = max(max(0, minimumHeaderHeight()), headerViewHeight() + inset())
         let bottomInset = currentBottomInsetValue
         var updatedInsets = rootViewController.additionalSafeAreaInsets

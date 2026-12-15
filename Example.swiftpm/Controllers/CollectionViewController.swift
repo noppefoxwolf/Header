@@ -15,6 +15,8 @@ private struct Item: Hashable {
 }
 
 private struct PostRow: View {
+    private static let relativeDateFormatter = RelativeDateTimeFormatter()
+
     let item: Item
 
     var body: some View {
@@ -27,7 +29,7 @@ private struct PostRow: View {
                     Text(item.username)
                         .font(.headline)
                         .foregroundStyle(.primary)
-                    Text(RelativeDateTimeFormatter().localizedString(for: item.timestamp, relativeTo: Date()))
+                    Text(Self.relativeDateFormatter.localizedString(for: item.timestamp, relativeTo: Date()))
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 }
@@ -116,12 +118,8 @@ final class CollectionViewController: UICollectionViewController {
             return
         }
         Task { [weak self] in
-            guard let self else { return }
-            let nanoseconds = UInt64(applyDelay * 1_000_000_000)
-            try? await Task.sleep(nanoseconds: nanoseconds)
-            await MainActor.run {
-                self.applySnapshot()
-            }
+            try? await Task.sleep(for: .seconds(applyDelay))
+            self?.applySnapshot()
         }
     }
 }

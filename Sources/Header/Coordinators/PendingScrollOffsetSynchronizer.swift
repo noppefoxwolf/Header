@@ -75,6 +75,7 @@ final class PendingScrollOffsetSynchronizer {
         let weakBoxes = pendingScrollViews.map { WeakScrollViewBox(scrollView: $0) }
         for pendingScrollView in pendingScrollViews {
             pendingScrollView.publisher(for: \.contentOffset)
+                .dropFirst()
                 .removeDuplicates()
                 .sink { [weak self, weak pendingScrollView] _ in
                     guard let self, pendingScrollView != nil else { return }

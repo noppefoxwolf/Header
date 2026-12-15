@@ -3,6 +3,32 @@ import Testing
 import UIKit
 @testable import Header
 
+@MainActor
+private final class ScrollStateRecorder: HeaderViewControllerDelegate {
+    var states: [HeaderViewController.ScrollState] = []
+
+    func headerViewController(
+        _ headerViewController: HeaderViewController,
+        scrollStateDidChange state: HeaderViewController.ScrollState
+    ) {
+        states.append(state)
+    }
+}
+
+@MainActor
+private final class ScrollRootViewController: UIViewController {
+    let scrollView = UIScrollView()
+
+    override func viewDidLoad() {
+        super.viewDidLoad()
+        scrollView.frame = view.bounds
+        scrollView.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+        scrollView.contentSize = CGSize(width: 390, height: 2000)
+        view.addSubview(scrollView)
+        setContentScrollView(scrollView, for: .top)
+    }
+}
+
 @Suite
 @MainActor
 struct HeaderCoreTests {
@@ -136,7 +162,7 @@ struct HeaderCoreTests {
     }
 
     @Test
-    func extendedContentViewHitAreaReturnsActualDescendantControl() {
+    func extendedContentViewHitAreaReturnsActualDescendantControlAndRespectsClipsToBounds() {
         let headerView = HeaderView(frame: CGRect(x: 0, y: 0, width: 390, height: 200))
         let bannerView = UIView()
         let contentView = UIView()
@@ -160,6 +186,9 @@ struct HeaderCoreTests {
 
         headerView.extendsContentViewHitArea = true
         #expect(headerView.hitTest(pointInOverlappingButton, with: nil) === avatarButton)
+
+        contentView.clipsToBounds = true
+        #expect(headerView.hitTest(pointInOverlappingButton, with: nil) === bannerView)
     }
 
     @Test
@@ -178,6 +207,103 @@ struct HeaderCoreTests {
 
         headerVC.headerView.bannerView = UIView()
         #expect(headerVC.children.count == 1)
+    }
+
+    @Test
+    func replacingSwiftUIHeaderBeforeViewDidLoadDetachesPreviousHostingController() {
+        let rootVC = UIViewController()
+        let headerVC = HeaderViewController(rootViewController: rootVC)
+
+        headerVC.setHeaderBannerView(Text("Initial"))
+        #expect(headerVC.children.count == 1)
+
+        headerVC.headerView.bannerView = UIView()
+        #expect(headerVC.children.isEmpty)
+    }
+
+    @Test
+    func clearActiveScrollViewRestoresPanGestureAndStopsObserving() {
+        let rootVC = ScrollRootViewController()
+        let headerVC = HeaderViewController(rootViewController: rootVC)
+        headerVC.loadViewIfNeeded()
+
+        rootVC.scrollView.didMove(to: headerVC)
+        #expect(rootVC.scrollView.panGestureRecognizer.view === headerVC.view)
+
+        headerVC.clearActiveScrollView()
+        #expect(rootVC.scrollView.panGestureRecognizer.view === rootVC.scrollView)
+    }
+
+    @Test
+    func pendingScrollOffsetSynchronizerMatchesStretchedAndClampsPinned() {
+        let activeScrollView = UIScrollView()
+        let pendingScrollView = UIScrollView()
+
+        let synchronizer = PendingScrollOffsetSynchronizer(
+            activeScrollView: { activeScrollView },
+            minimumHeaderHeight: { 44 },
+            safeAreaTop: { 50 }
+        )
+
+        // minimumOffsetY = -(44 + 50) = -94
+        // Case 1: Active scroll view is stretched (-200 < -94) -> pending matches -200
+        activeScrollView.contentOffset = CGPoint(x: 0, y: -200)
+        pendingScrollView.contentOffset = CGPoint(x: 0, y: 0)
+        synchronizer.startObservingPendingScrollOffsets([pendingScrollView])
+        synchronizer.synchronizePendingScrollOffsets([pendingScrollView])
+        #expect(abs(pendingScrollView.contentOffset.y - (-200)) <= 0.5)
+
+        // Case 2: Active scroll view is pinned (100 >= -94) and pending is stretched (-180 < -94) -> clamp to -94
+        activeScrollView.contentOffset = CGPoint(x: 0, y: 100)
+        pendingScrollView.contentOffset = CGPoint(x: 0, y: -180)
+        synchronizer.synchronizePendingScrollOffsets([pendingScrollView])
+        #expect(abs(pendingScrollView.contentOffset.y - (-94)) <= 0.5)
+
+        synchronizer.stopObservingPendingScrollOffsets()
+    }
+
+    @Test
+    func headerViewControllerScrollUpdatesScrollStateAndNotifiesDelegate() {
+        let rootVC = ScrollRootViewController()
+        let headerVC = HeaderViewController(rootViewController: rootVC)
+        let recorder = ScrollStateRecorder()
+        headerVC.delegate = recorder
+
+        let bannerView = UIView()
+        let contentView = UIView()
+        let paletteView = UIView()
+        bannerView.heightAnchor.constraint(equalToConstant: 120).isActive = true
+        contentView.heightAnchor.constraint(equalToConstant: 160).isActive = true
+        paletteView.heightAnchor.constraint(equalToConstant: 44).isActive = true
+
+        headerVC.headerView.bannerView = bannerView
+        headerVC.headerView.contentView = contentView
+        headerVC.headerView.paletteView = paletteView
+
+        let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 390, height: 844))
+        window.rootViewController = headerVC
+        window.makeKeyAndVisible()
+
+        headerVC.view.setNeedsLayout()
+        headerVC.view.layoutIfNeeded()
+        headerVC.viewIsAppearing(false)
+        headerVC.view.layoutIfNeeded()
+
+        let topInset = rootVC.scrollView.adjustedContentInset.top
+
+        // Pull down -> stretched
+        rootVC.scrollView.contentOffset = CGPoint(x: 0, y: -topInset - 30)
+        #expect(headerVC.scrollState == .stretched)
+
+        // Scroll past banner -> overlapping safe area
+        rootVC.scrollView.contentOffset = CGPoint(x: 0, y: -topInset + 140)
+        #expect(headerVC.scrollState == .shrinking(isContentViewOverlappingSafeArea: true))
+
+        // Scroll past max shift -> pinned
+        rootVC.scrollView.contentOffset = CGPoint(x: 0, y: -topInset + 400)
+        #expect(headerVC.scrollState == .pinned)
+        #expect(recorder.states.contains(.stretched))
+        #expect(recorder.states.contains(.pinned))
     }
 
     @Test

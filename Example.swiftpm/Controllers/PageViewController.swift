@@ -20,28 +20,21 @@ final class PageViewController: UIPageViewController {
         dataSource = self
         
         navigationItem.rightBarButtonItem = UIBarButtonItem(title: "Edit")
-        // workaround: disabled luminance effect
-//        if #available(iOS 26.0, *) {
-//            let scrollView = value(forKey: "_scrollView") as! UIScrollView
-//            scrollView.topEdgeEffect.isHidden = true
-//        }
         
         if let targetViewController = pages.first {
             setViewControllers([targetViewController], direction: .forward, animated: false) { [weak self] finished in
-                guard let self else { return }
-                guard finished else { return }
-                let contentScrollView = targetViewController.contentScrollView(for: .top)!
-                contentScrollView.didMove(to: headerViewController!)
+                guard let self, finished, let headerViewController else { return }
+                if let contentScrollView = targetViewController.contentScrollView(for: .top) {
+                    contentScrollView.didMove(to: headerViewController)
+                } else {
+                    headerViewController.clearActiveScrollView()
+                }
             }
         }
     }
     
     var currentViewController: UIViewController? {
         viewControllers?.first
-    }
-    
-    var horizontalScrollView: UIScrollView {
-        view.subviews.compactMap { $0 as? UIScrollView }.first!
     }
 
     func selectPage(at index: Int, animated: Bool = true) {
@@ -57,12 +50,17 @@ final class PageViewController: UIPageViewController {
         }
 
         targetViewController.loadViewIfNeeded()
-        let contentScrollView = targetViewController.contentScrollView(for: .top)!
-        contentScrollView.willMove(to: headerViewController!)
+        let contentScrollView = targetViewController.contentScrollView(for: .top)
+        if let headerViewController, let contentScrollView {
+            contentScrollView.willMove(to: headerViewController)
+        }
         setViewControllers([targetViewController], direction: direction, animated: animated) { [weak self] finished in
-            guard let self else { return }
-            guard finished else { return }
-            contentScrollView.didMove(to: headerViewController!)
+            guard let self, finished, let headerViewController else { return }
+            if let contentScrollView {
+                contentScrollView.didMove(to: headerViewController)
+            } else {
+                headerViewController.clearActiveScrollView()
+            }
         }
     }
 }

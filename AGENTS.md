@@ -1,8 +1,21 @@
 # AGENTS.md
 
-## Verifying the Example with Xcode
+## Verifying the Package and Example with Xcode
 
-`Example.swiftpm` is a SwiftPM iOS application. `swift build` and `swift test` resolve for macOS and cannot build UIKit-based targets. Verify Example changes with `xcodebuild` using Xcode's iOS SDK.
+`Header` and `Example.swiftpm` are iOS UIKit targets. `swift build` and `swift test` resolve for macOS and cannot build UIKit-based targets. Verify changes with `xcodebuild` using Xcode's iOS SDK.
+
+### Running Tests
+
+Run the following from the repository root (adjust the simulator name to an installed iOS Simulator):
+
+```sh
+xcodebuild \
+  -scheme Header \
+  -destination 'platform=iOS Simulator,name=iPhone 17,OS=latest' \
+  test
+```
+
+### Building the Example App
 
 Run the following from the repository root:
 

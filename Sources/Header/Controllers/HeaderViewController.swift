@@ -8,14 +8,15 @@ public protocol HeaderViewControllerDelegate: AnyObject {
 public final class HeaderViewController: UIViewController {
     
     let layoutAttributes = LayoutAttributes()
+    var hostedHeaderControllers: [HeaderSlot: UIViewController] = [:]
     
-    public enum ScrollState: Equatable {
+    public enum ScrollState: Equatable, Hashable, Sendable {
         case stretched
         case shrinking(isContentViewOverlappingSafeArea: Bool)
         case pinned
     }
     
-    public var scrollState: ScrollState = .shrinking(
+    public private(set) var scrollState: ScrollState = .shrinking(
         isContentViewOverlappingSafeArea: false
     ) {
         didSet {
@@ -85,11 +86,15 @@ public final class HeaderViewController: UIViewController {
     
     private lazy var additionalSafeAreaInsetsCoordinator = AdditionalSafeAreaInsetsCoordinator(
         rootViewController: rootViewController,
-        inset: { [unowned self] in topInset },
-        headerViewHeight: { [unowned self] in
-            headerViewHeight
+        inset: { [weak self] in self?.topInset ?? 0 },
+        headerViewHeight: { [weak self] in
+            self?.headerViewHeight ?? 0
         },
-        availableHeight: { [unowned self] in
+        minimumHeaderHeight: { [weak self] in
+            self?.minimumHeaderHeight ?? 0
+        },
+        availableHeight: { [weak self] in
+            guard let self else { return 0 }
             let availableHeight = view.safeAreaLayoutGuide.layoutFrame.height - minimumHeaderHeight
             return max(0, availableHeight)
         }
@@ -121,11 +126,11 @@ public final class HeaderViewController: UIViewController {
         
         pendingScrollOffsetSynchronizer = PendingScrollOffsetSynchronizer(
             activeScrollView: { [weak self] in self?.activeScrollView },
-            minimumHeaderHeight: { [unowned self] in
-                minimumHeaderHeight
+            minimumHeaderHeight: { [weak self] in
+                self?.minimumHeaderHeight ?? 0
             },
-            safeAreaTop: { [unowned self] in
-                view.safeAreaInsets.top
+            safeAreaTop: { [weak self] in
+                self?.view.safeAreaInsets.top ?? 0
             }
         )
         
@@ -138,7 +143,8 @@ public final class HeaderViewController: UIViewController {
     public override func viewIsAppearing(_ animated: Bool) {
         super.viewIsAppearing(animated)
         
-        if let scrollView = rootViewController.contentScrollView(for: .top) {
+        if activeScrollView == nil,
+           let scrollView = rootViewController.contentScrollView(for: .top) {
             didFinishTransition(to: scrollView)
         }
     }
@@ -147,7 +153,9 @@ public final class HeaderViewController: UIViewController {
         super.viewDidLayoutSubviews()
         updateLayoutAttributesSafeAreaInsets()
         refreshHeaderLayout()
-        view.bringSubviewToFront(topToolbarBackgroundView)
+        if view.subviews.last !== topToolbarBackgroundView {
+            view.bringSubviewToFront(topToolbarBackgroundView)
+        }
     }
     
     public override func viewSafeAreaInsetsDidChange() {
@@ -317,6 +325,10 @@ extension HeaderViewController: HeaderViewDelegate {
     func headerViewDidChangeLayoutHeight(_ headerView: HeaderView) {
         refreshHeaderLayout()
         view.setNeedsLayout()
+    }
+
+    func headerView(_ headerView: HeaderView, didRemoveSubview subview: UIView) {
+        detachHeaderHostingController(matching: subview)
     }
 }
 

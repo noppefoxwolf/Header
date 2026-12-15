@@ -9,6 +9,7 @@ final class AdditionalSafeAreaInsetsCoordinator {
     private unowned let rootViewController: UIViewController
     private let inset: () -> CGFloat
     private let headerViewHeight: () -> CGFloat
+    private let minimumHeaderHeight: () -> CGFloat
     private let availableHeight: () -> CGFloat
 
     var currentBottomInset: CGFloat {
@@ -19,11 +20,13 @@ final class AdditionalSafeAreaInsetsCoordinator {
         rootViewController: UIViewController,
         inset: @escaping () -> CGFloat,
         headerViewHeight: @escaping () -> CGFloat,
+        minimumHeaderHeight: @escaping () -> CGFloat,
         availableHeight: @escaping () -> CGFloat
     ) {
         self.rootViewController = rootViewController
         self.inset = inset
         self.headerViewHeight = headerViewHeight
+        self.minimumHeaderHeight = minimumHeaderHeight
         self.availableHeight = availableHeight
     }
 
@@ -81,7 +84,13 @@ final class AdditionalSafeAreaInsetsCoordinator {
     }
 
     private func applyInsets() {
-        rootViewController.additionalSafeAreaInsets.top = headerViewHeight() + inset()
-        rootViewController.additionalSafeAreaInsets.bottom = currentBottomInsetValue
+        let topInset = max(max(0, minimumHeaderHeight()), headerViewHeight() + inset())
+        let bottomInset = currentBottomInsetValue
+        var updatedInsets = rootViewController.additionalSafeAreaInsets
+        if updatedInsets.top != topInset || updatedInsets.bottom != bottomInset {
+            updatedInsets.top = topInset
+            updatedInsets.bottom = bottomInset
+            rootViewController.additionalSafeAreaInsets = updatedInsets
+        }
     }
 }

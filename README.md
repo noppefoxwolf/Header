@@ -6,7 +6,9 @@ A stretch header container for UIKit. The header expands and contracts with scro
 
 ## Features
 - The header expands when the user pulls down.
-- `HeaderView` stacks `backgroundView`, `contentView`, and `paletteView` for flexible layouts.
+- `HeaderView` stacks `bannerView`, `contentView`, and `paletteView` for flexible layouts.
+- Supports SwiftUI views directly via `setHeaderBannerView`, `setHeaderContentView`, and `setHeaderPaletteView`.
+- Optional hit-area extension (`headerView.extendsContentViewHitArea`) for controls overlapping outside `contentView`.
 - Syncs scroll positions when switching pages (via `willMove` / `didMove`).
 - Exposes scroll state changes via `HeaderViewControllerDelegate`.
 
@@ -22,7 +24,7 @@ In Xcode, use “Add Packages” to add this repository, then select the `Header
    - `UICollectionViewController` / `UITableViewController` already implement this.
    - For custom controllers, override `contentScrollView(for:)` to return your scroll view.
 2. Create `HeaderViewController(rootViewController:)`.
-3. Configure the header via `headerView.backgroundView`, `headerView.contentView`, and `headerView.paletteView`.
+3. Configure the header via `headerView.bannerView`, `headerView.contentView`, and `headerView.paletteView` (or the SwiftUI helpers below).
 4. If you switch pages, notify the header using `scrollView.willMove(to:)` and `scrollView.didMove(to:)`.
 
 ### Minimal Example (single scroll view)
@@ -56,24 +58,34 @@ final class PagesViewController: UIPageViewController, UIPageViewControllerDeleg
     }
 
     func pageViewController(_ pageViewController: UIPageViewController, willTransitionTo pendingViewControllers: [UIViewController]) {
-        let scrollView = pendingViewControllers.compactMap { $0.contentScrollView(for: .top) }.first!
-        scrollView.willMove(to: headerViewController!)
+        guard let headerViewController,
+              let scrollView = pendingViewControllers.compactMap({ $0.contentScrollView(for: .top) }).first else {
+            return
+        }
+        scrollView.willMove(to: headerViewController)
     }
 
     func pageViewController(_ pageViewController: UIPageViewController, didFinishAnimating finished: Bool, previousViewControllers: [UIViewController], transitionCompleted completed: Bool) {
+        guard let headerViewController else { return }
         guard completed else {
-            viewControllers?.first?.contentScrollView(for: .top)?.didCancelMove(to: headerViewController!)
+            viewControllers?.first?.contentScrollView(for: .top)?.didCancelMove(to: headerViewController)
             return
         }
         if let scrollView = viewControllers?.first?.contentScrollView(for: .top) {
-            scrollView.didMove(to: headerViewController!)
+            scrollView.didMove(to: headerViewController)
         }
     }
 }
 ```
 
 ### Using SwiftUI Views
-Attach a `UIHostingController` as a child and assign its `view` to the header. See `Example.swiftpm` for a concrete example.
+Use `setHeaderBannerView(_:)`, `setHeaderContentView(_:)`, and `setHeaderPaletteView(_:)` to embed SwiftUI views with safe-area padding handled automatically:
+```swift
+headerViewController.setHeaderBannerView(MyBannerView())
+headerViewController.setHeaderContentView(MyProfileContentView())
+headerViewController.setHeaderPaletteView(MyPaletteView())
+```
+See `Example.swiftpm` for a concrete example.
 
 ## Example App
 ```sh

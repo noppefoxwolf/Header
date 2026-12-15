@@ -8,7 +8,7 @@ final class HeaderViewLayoutCoordinator {
         let maxHeaderShift: CGFloat
     }
 
-    enum HeaderScrollState {
+    enum HeaderScrollState: Equatable {
         case stretched(adjustedTopOffset: CGFloat)
         case shrinking(adjustedTopOffset: CGFloat, isContentViewOverlappingSafeArea: Bool)
         case pinned
@@ -91,7 +91,12 @@ extension HeaderViewLayoutCoordinator.HeaderScrollState {
     ) {
         if adjustedTopOffset < 0 {
             self = .stretched(adjustedTopOffset: adjustedTopOffset)
-        } else if adjustedTopOffset >= maxHeaderShift, maxHeaderShift > 0 {
+        } else if maxHeaderShift <= 0 {
+            self = .shrinking(
+                adjustedTopOffset: adjustedTopOffset,
+                isContentViewOverlappingSafeArea: adjustedTopOffset > 0
+            )
+        } else if adjustedTopOffset >= maxHeaderShift {
             self = .pinned
         } else {
             let isOverlapping = adjustedTopOffset >= (contentViewTopOffset - safeAreaTop)

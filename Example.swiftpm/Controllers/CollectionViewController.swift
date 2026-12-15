@@ -62,6 +62,7 @@ private struct PostRow: View {
 
 final class CollectionViewController: UICollectionViewController {
     private let listLayout = UICollectionViewCompositionalLayout.list(using: .init(appearance: .plain))
+    private let initialTitle: String
     private let cellCount: Int
     private let applyDelay: TimeInterval
     
@@ -89,7 +90,8 @@ final class CollectionViewController: UICollectionViewController {
         )
     }()
     
-    init(title: String = "", cellCount: Int = 100, applyDelay: TimeInterval = 0) {
+    init(title: String = "タイムライン", cellCount: Int = 100, applyDelay: TimeInterval = 0) {
+        self.initialTitle = title
         self.cellCount = max(0, cellCount)
         self.applyDelay = max(0, applyDelay)
         super.init(collectionViewLayout: UICollectionViewLayout())
@@ -106,7 +108,7 @@ final class CollectionViewController: UICollectionViewController {
         collectionView.alwaysBounceVertical = true
         collectionView.backgroundColor = .systemBackground
         collectionView.dataSource = dataSource
-        self.title = "タイムライン"
+        self.title = initialTitle
         navigationItem.rightBarButtonItem = UIBarButtonItem(title: "Edit")
         
         if applyDelay == 0 {

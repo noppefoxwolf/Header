@@ -23,7 +23,7 @@ In Xcode, use “Add Packages” to add this repository, then select the `Header
 ## Usage
 1. Create a root view controller that can provide a scroll view via `contentScrollView(for:)`.
    - `UICollectionViewController` / `UITableViewController` already implement this.
-   - For custom controllers, override `contentScrollView(for:)` to return your scroll view.
+   - For custom controllers, call `setContentScrollView(_:for: .top)` or override `contentScrollView(for:)` to return your scroll view.
 2. Create `HeaderViewController(rootViewController:)`.
 3. Configure the header via `headerView.bannerView`, `headerView.contentView`, and `headerView.paletteView`, or via `HeaderViewController`'s SwiftUI / child view controller helpers.
 4. If you switch pages, notify `HeaderViewController` via `willTransition(to:)`, `didFinishTransition(to:)`, and `didCancelTransition()`.

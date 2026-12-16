@@ -54,28 +54,73 @@ struct LayoutAttributesView<ContentView: View>: View {
 }
 
 extension HeaderViewController {
-    /// Hosts a SwiftUI view in the banner slot with safe-area padding applied automatically.
+    /// Hosts a SwiftUI view in the banner slot with top and horizontal safe-area padding applied automatically, or clears the slot when `nil`.
     public func setHeaderBannerView<ContentView: View>(
-        _ content: ContentView
+        _ content: ContentView?
     ) {
+        guard let content else {
+            setHeaderBanner(nil)
+            return
+        }
+        setHeaderBanner(
+            makeHostingController(content, ignoreSafeAreaPadding: [.bottom])
+        )
+    }
+
+    /// Hosts an `EmptyView` in the banner slot, or clears the slot when `nil`.
+    public func setHeaderBannerView(_ content: EmptyView?) {
+        guard let content else {
+            setHeaderBanner(nil)
+            return
+        }
         setHeaderBanner(
             makeHostingController(content, ignoreSafeAreaPadding: [.bottom])
         )
     }
     
-    /// Hosts a SwiftUI view in the content slot with horizontal safe-area padding applied automatically.
+    /// Hosts a SwiftUI view in the content slot with horizontal safe-area padding applied automatically, or clears the slot when `nil`.
     public func setHeaderContentView<ContentView: View>(
-        _ content: ContentView
+        _ content: ContentView?
     ) {
+        guard let content else {
+            setHeaderContent(nil)
+            return
+        }
         setHeaderContent(
             makeHostingController(content, ignoreSafeAreaPadding: [.top, .bottom])
         )
     }
 
-    /// Hosts a SwiftUI view in the palette slot with horizontal safe-area padding applied automatically.
+    /// Hosts an `EmptyView` in the content slot, or clears the slot when `nil`.
+    public func setHeaderContentView(_ content: EmptyView?) {
+        guard let content else {
+            setHeaderContent(nil)
+            return
+        }
+        setHeaderContent(
+            makeHostingController(content, ignoreSafeAreaPadding: [.top, .bottom])
+        )
+    }
+
+    /// Hosts a SwiftUI view in the palette slot with horizontal safe-area padding applied automatically, or clears the slot when `nil`.
     public func setHeaderPaletteView<ContentView: View>(
-        _ content: ContentView
+        _ content: ContentView?
     ) {
+        guard let content else {
+            setHeaderPalette(nil)
+            return
+        }
+        setHeaderPalette(
+            makeHostingController(content, ignoreSafeAreaPadding: [.top, .bottom])
+        )
+    }
+
+    /// Hosts an `EmptyView` in the palette slot, or clears the slot when `nil`.
+    public func setHeaderPaletteView(_ content: EmptyView?) {
+        guard let content else {
+            setHeaderPalette(nil)
+            return
+        }
         setHeaderPalette(
             makeHostingController(content, ignoreSafeAreaPadding: [.top, .bottom])
         )

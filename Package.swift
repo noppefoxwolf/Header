@@ -29,7 +29,7 @@ targets.append(contentsOf: [
     ),
     .testTarget(
         name: "HeaderTests",
-        dependencies: ["Header", "HeaderCore"]
+        dependencies: ["Header"]
     ),
 ])
 #endif

@@ -79,6 +79,10 @@ public final class HeaderViewController: UIViewController {
         activeScrollViewCoordinator.activeScrollView
     }
 
+    private var isUsingFallbackScrollView: Bool {
+        activeScrollView === fallbackScrollView
+    }
+
     private var headerViewHeight: CGFloat {
         headerView.headerViewHeight(for: view.bounds.width)
     }
@@ -99,9 +103,25 @@ public final class HeaderViewController: UIViewController {
     /// The embedded content view controller displayed beneath the header.
     public let rootViewController: UIViewController
 
+    private let fallbackScrollView: UIScrollView = {
+        let scrollView = UIScrollView()
+        scrollView.backgroundColor = .clear
+        scrollView.isUserInteractionEnabled = false
+        scrollView.showsVerticalScrollIndicator = false
+        scrollView.showsHorizontalScrollIndicator = false
+        scrollView.alwaysBounceVertical = true
+        scrollView.alwaysBounceHorizontal = false
+        scrollView.contentInsetAdjustmentBehavior = .never
+        scrollView.scrollsToTop = false
+        scrollView.translatesAutoresizingMaskIntoConstraints = false
+        return scrollView
+    }()
+
     private var topBarBackgroundContainerView: UIView?
     private var topBarBackgroundHeightConstraint: NSLayoutConstraint?
-    private var hasAttachedInitialScrollView = false
+    private var hasAttachedExternalScrollView = false
+    private var hasPendingExternalScrollViews = false
+    private var isUpdatingFallbackMetrics = false
 
     /// Creates a header container wrapping `rootViewController`.
     public init(rootViewController: UIViewController) {
@@ -151,14 +171,31 @@ public final class HeaderViewController: UIViewController {
             guard let self else { return 0 }
             let availableHeight = view.safeAreaLayoutGuide.layoutFrame.height - minimumHeaderHeight
             return max(0, availableHeight)
+        },
+        topInsetOverride: { [weak self] in
+            guard let self,
+                  self.isUsingFallbackScrollView,
+                  !self.hasPendingExternalScrollViews else {
+                return nil
+            }
+            return CGFloat(
+                FallbackScrollMetrics.nonScrollableTopAdditionalSafeAreaInset(
+                    headerBottomConstant: Double(self.headerBottomConstraint.constant),
+                    safeAreaTop: Double(self.view.safeAreaInsets.top)
+                )
+            )
         }
     )
     private lazy var activeScrollViewCoordinator = ActiveScrollViewCoordinator(
         onContentOffsetChange: { [weak self] scrollView in
-            self?.applyHeaderLayout(for: scrollView)
+            guard let self, !(scrollView === self.fallbackScrollView && self.isUpdatingFallbackMetrics) else {
+                return
+            }
+            self.applyHeaderLayout(for: scrollView)
         },
         onDidActivateScrollView: { [weak self] scrollView in
             guard let self else { return }
+            self.fallbackScrollView.scrollsToTop = (scrollView === self.fallbackScrollView)
             scrollViewPanGestureRelay.updatePanGestureProxy(for: scrollView, in: view)
         }
     )
@@ -167,6 +204,7 @@ public final class HeaderViewController: UIViewController {
     public override func viewDidLoad() {
         super.viewDidLoad()
 
+        setupFallbackScrollView()
         embedViewController()
         setupHeaderView()
         installTopBarBackgroundView()
@@ -196,13 +234,16 @@ public final class HeaderViewController: UIViewController {
     }
 
     private func attachInitialScrollViewIfNeeded() {
-        guard !hasAttachedInitialScrollView,
-              activeScrollView == nil,
-              let scrollView = rootViewController.contentScrollView(for: .top) else {
+        guard !hasAttachedExternalScrollView,
+              activeScrollView == nil || isUsingFallbackScrollView else {
             return
         }
-        hasAttachedInitialScrollView = true
-        didFinishTransition(to: scrollView)
+        if let scrollView = rootViewController.contentScrollView(for: .top) {
+            hasAttachedExternalScrollView = true
+            didFinishTransition(to: scrollView)
+        } else if activeScrollView == nil {
+            activateFallbackScrollView(resetOffset: true)
+        }
     }
 
     public override func viewSafeAreaInsetsDidChange() {
@@ -299,8 +340,9 @@ public final class HeaderViewController: UIViewController {
     // MARK: - Page Transition Coordination
     /// Begins synchronizing scroll offsets for incoming pages during an interactive or animated transition.
     public func willTransition(to pendingScrollViews: [UIScrollView]) {
+        hasPendingExternalScrollViews = !pendingScrollViews.isEmpty
         var observedScrollViews = pendingScrollViews
-        if let activeScrollView {
+        if let activeScrollView, !isUsingFallbackScrollView {
             observedScrollViews.append(activeScrollView)
         }
         additionalSafeAreaInsetsCoordinator.updateObservedScrollViews(observedScrollViews)
@@ -313,22 +355,26 @@ public final class HeaderViewController: UIViewController {
         willTransition(to: [pendingScrollView])
     }
 
-    /// Completes a page transition and activates `scrollView`, or resets the header when `nil` (for non-scrollable pages).
+    /// Completes a page transition and activates `scrollView`, or activates fallback header scrolling when `nil` (for non-scrollable pages).
     public func didFinishTransition(to scrollView: UIScrollView?) {
-        hasAttachedInitialScrollView = true
+        hasPendingExternalScrollViews = false
         guard let scrollView else {
+            hasAttachedExternalScrollView = true
             clearActiveScrollView()
             return
         }
+        hasAttachedExternalScrollView = true
         pendingScrollOffsetSynchronizer.stopObservingPendingScrollOffsets()
         activeScrollViewCoordinator.startObserving(scrollView)
         additionalSafeAreaInsetsCoordinator.updateObservedScrollViews([scrollView])
+        applyHeaderLayout(for: scrollView)
     }
 
     /// Cancels an in-flight page transition and restores observation to the previously active scroll view.
     public func didCancelTransition() {
+        hasPendingExternalScrollViews = false
         pendingScrollOffsetSynchronizer.stopObservingPendingScrollOffsets()
-        if let activeScrollView {
+        if let activeScrollView, !isUsingFallbackScrollView {
             additionalSafeAreaInsetsCoordinator.updateObservedScrollViews([activeScrollView])
         } else {
             additionalSafeAreaInsetsCoordinator.updateObservedScrollViews([])
@@ -337,14 +383,75 @@ public final class HeaderViewController: UIViewController {
 
     private func clearActiveScrollView() {
         pendingScrollOffsetSynchronizer.stopObservingPendingScrollOffsets()
-        activeScrollViewCoordinator.stopObserving()
-        scrollViewPanGestureRelay.restorePanGestureProxy()
+        activateFallbackScrollView(resetOffset: true)
+    }
+
+    private func activateFallbackScrollView(resetOffset: Bool) {
+        guard isViewLoaded else { return }
+        updateFallbackScrollViewMetrics(resetOffset: resetOffset)
+        activeScrollViewCoordinator.startObserving(fallbackScrollView)
         additionalSafeAreaInsetsCoordinator.updateObservedScrollViews([])
-        applyInitialHeaderLayout()
-        scrollState = .shrinking(isContentViewOverlappingSafeArea: false)
+        applyHeaderLayout(for: fallbackScrollView)
+    }
+
+    private func updateFallbackScrollViewMetrics(resetOffset: Bool) {
+        let metrics = FallbackScrollMetrics.calculate(
+            viewportHeight: Double(view.bounds.height),
+            inset: Double(topInset),
+            minimumHeaderHeight: Double(minimumHeaderHeight),
+            headerHeight: Double(headerViewHeight),
+            safeAreaTop: Double(view.safeAreaInsets.top)
+        )
+        let targetInsetTop = CGFloat(metrics.contentInsetTop)
+        let targetContentSize = CGSize(
+            width: view.bounds.width,
+            height: CGFloat(metrics.contentHeight)
+        )
+        let insetChanged = abs(fallbackScrollView.contentInset.top - targetInsetTop) > 0.5
+        let sizeChanged = abs(fallbackScrollView.contentSize.width - targetContentSize.width) > 0.5
+            || abs(fallbackScrollView.contentSize.height - targetContentSize.height) > 0.5
+        guard resetOffset || insetChanged || sizeChanged else { return }
+
+        let previousInsetTop = Double(fallbackScrollView.contentInset.top)
+        let previousOffsetY = Double(fallbackScrollView.contentOffset.y)
+        let targetOffsetY: CGFloat
+        if resetOffset {
+            targetOffsetY = -targetInsetTop
+        } else {
+            targetOffsetY = CGFloat(
+                metrics.preservedOffsetY(
+                    previousOffsetY: previousOffsetY,
+                    previousInsetTop: previousInsetTop,
+                    isUserInteracting: fallbackScrollView.isDragging || fallbackScrollView.isDecelerating
+                )
+            )
+        }
+
+        isUpdatingFallbackMetrics = true
+        defer { isUpdatingFallbackMetrics = false }
+
+        if insetChanged {
+            fallbackScrollView.contentInset = UIEdgeInsets(top: targetInsetTop, left: 0, bottom: 0, right: 0)
+        }
+        if sizeChanged {
+            fallbackScrollView.contentSize = targetContentSize
+        }
+        if abs(fallbackScrollView.contentOffset.y - targetOffsetY) > 0.5 {
+            fallbackScrollView.contentOffset = CGPoint(x: 0, y: targetOffsetY)
+        }
     }
 
     // MARK: - Setup
+    private func setupFallbackScrollView() {
+        view.addSubview(fallbackScrollView)
+        NSLayoutConstraint.activate([
+            fallbackScrollView.topAnchor.constraint(equalTo: view.topAnchor),
+            view.bottomAnchor.constraint(equalTo: fallbackScrollView.bottomAnchor),
+            fallbackScrollView.leadingAnchor.constraint(equalTo: view.leadingAnchor),
+            view.trailingAnchor.constraint(equalTo: fallbackScrollView.trailingAnchor),
+        ])
+    }
+
     private func setupHeaderView() {
         view.addLayoutGuide(headerLayoutGuide)
         headerBottomConstraint.priority = .defaultHigh
@@ -429,6 +536,9 @@ public final class HeaderViewController: UIViewController {
 
     // MARK: - Observation
     private func refreshHeaderLayout() {
+        if isUsingFallbackScrollView {
+            updateFallbackScrollViewMetrics(resetOffset: false)
+        }
         additionalSafeAreaInsetsCoordinator.refresh()
         if let activeScrollView {
             applyHeaderLayout(for: activeScrollView)
@@ -456,6 +566,9 @@ public final class HeaderViewController: UIViewController {
             safeAreaTop: view.safeAreaInsets.top,
             contentViewTopOffset: contentViewTopOffset
         )
+        if scrollView === fallbackScrollView {
+            additionalSafeAreaInsetsCoordinator.refresh()
+        }
         scrollState = ScrollState(from: state)
     }
 

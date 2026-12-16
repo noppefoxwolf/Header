@@ -347,4 +347,38 @@ struct HeaderCoreTests {
 
         #expect(rootVC.scrollView.panGestureRecognizer.view === headerVC.view)
     }
+
+    @Test
+    func headerViewControllerScrollsTallHeaderForNonScrollableRootContent() {
+        let rootVC = UIViewController()
+        let headerVC = HeaderViewController(rootViewController: rootVC)
+
+        let bannerView = UIView()
+        bannerView.heightAnchor.constraint(equalToConstant: 200).isActive = true
+        let contentView = UIView()
+        contentView.heightAnchor.constraint(equalToConstant: 1000).isActive = true
+        let paletteView = UIView()
+        paletteView.heightAnchor.constraint(equalToConstant: 40).isActive = true
+
+        headerVC.headerView.bannerView = bannerView
+        headerVC.headerView.contentView = contentView
+        headerVC.headerView.paletteView = paletteView
+
+        let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 390, height: 844))
+        window.rootViewController = headerVC
+        window.makeKeyAndVisible()
+        headerVC.viewIsAppearing(false)
+        headerVC.view.setNeedsLayout()
+        headerVC.view.layoutIfNeeded()
+
+        let fallbackScrollView = headerVC.view.subviews.compactMap { $0 as? UIScrollView }.first
+        #expect(fallbackScrollView != nil)
+        #expect(fallbackScrollView?.panGestureRecognizer.view === headerVC.view)
+        #expect(headerVC.scrollState == .shrinking(isContentViewOverlappingSafeArea: false))
+
+        // Scrolling the fallback scroll view collapses the tall header to pinned and reveals rootVC's safe area.
+        fallbackScrollView?.contentOffset = CGPoint(x: 0, y: -40)
+        #expect(headerVC.scrollState == .pinned)
+        #expect(abs(rootVC.additionalSafeAreaInsets.top - 40) <= 1.0)
+    }
 }

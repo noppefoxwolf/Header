@@ -12,6 +12,7 @@ final class AdditionalSafeAreaInsetsCoordinator {
     private let headerViewHeight: () -> CGFloat
     private let minimumHeaderHeight: () -> CGFloat
     private let availableHeight: () -> CGFloat
+    private let topInsetOverride: () -> CGFloat?
 
     var currentBottomInset: CGFloat {
         currentBottomInsetValue
@@ -22,13 +23,15 @@ final class AdditionalSafeAreaInsetsCoordinator {
         inset: @escaping () -> CGFloat,
         headerViewHeight: @escaping () -> CGFloat,
         minimumHeaderHeight: @escaping () -> CGFloat,
-        availableHeight: @escaping () -> CGFloat
+        availableHeight: @escaping () -> CGFloat,
+        topInsetOverride: @escaping () -> CGFloat? = { nil }
     ) {
         self.rootViewController = rootViewController
         self.inset = inset
         self.headerViewHeight = headerViewHeight
         self.minimumHeaderHeight = minimumHeaderHeight
         self.availableHeight = availableHeight
+        self.topInsetOverride = topInsetOverride
     }
 
     @MainActor deinit {
@@ -92,7 +95,7 @@ final class AdditionalSafeAreaInsetsCoordinator {
 
     private func applyInsets() {
         guard let rootViewController else { return }
-        let topInset = CGFloat(
+        let topInset = topInsetOverride() ?? CGFloat(
             InsetCalculation.topAdditionalSafeAreaInset(
                 headerHeight: Double(headerViewHeight()),
                 inset: Double(inset()),
@@ -101,7 +104,7 @@ final class AdditionalSafeAreaInsetsCoordinator {
         )
         let bottomInset = currentBottomInsetValue
         var updatedInsets = rootViewController.additionalSafeAreaInsets
-        if updatedInsets.top != topInset || updatedInsets.bottom != bottomInset {
+        if abs(updatedInsets.top - topInset) > 0.5 || updatedInsets.bottom != bottomInset {
             updatedInsets.top = topInset
             updatedInsets.bottom = bottomInset
             rootViewController.additionalSafeAreaInsets = updatedInsets

@@ -115,3 +115,51 @@ public struct HeaderLayout: Equatable, Hashable, Sendable {
         return (topConstant: 0, bottomConstant: headerEffectiveHeight)
     }
 }
+
+public struct FallbackScrollMetrics: Equatable, Hashable, Sendable {
+    public let contentInsetTop: Double
+    public let contentHeight: Double
+    public let maxHeaderShift: Double
+
+    public static func calculate(
+        viewportHeight: Double,
+        inset: Double,
+        minimumHeaderHeight: Double,
+        headerHeight: Double,
+        safeAreaTop: Double
+    ) -> FallbackScrollMetrics {
+        let headerBaseHeight = headerHeight + safeAreaTop + inset
+        let headerEffectiveHeight = max(headerBaseHeight, safeAreaTop + minimumHeaderHeight)
+        let maxHeaderShift = max(0, headerEffectiveHeight - (safeAreaTop + minimumHeaderHeight))
+        let contentHeight = max(0, viewportHeight - (safeAreaTop + minimumHeaderHeight))
+        return FallbackScrollMetrics(
+            contentInsetTop: headerEffectiveHeight,
+            contentHeight: contentHeight,
+            maxHeaderShift: maxHeaderShift
+        )
+    }
+
+    public func preservedOffsetY(
+        previousOffsetY: Double,
+        previousInsetTop: Double,
+        isUserInteracting: Bool
+    ) -> Double {
+        let previousAdjustedTopOffset = previousInsetTop > 0
+            ? previousOffsetY + previousInsetTop
+            : 0
+        let targetAdjustedTopOffset: Double
+        if isUserInteracting {
+            targetAdjustedTopOffset = min(previousAdjustedTopOffset, maxHeaderShift)
+        } else {
+            targetAdjustedTopOffset = min(max(0, previousAdjustedTopOffset), maxHeaderShift)
+        }
+        return targetAdjustedTopOffset - contentInsetTop
+    }
+
+    public static func nonScrollableTopAdditionalSafeAreaInset(
+        headerBottomConstant: Double,
+        safeAreaTop: Double
+    ) -> Double {
+        max(0, headerBottomConstant - safeAreaTop)
+    }
+}

@@ -239,7 +239,7 @@ public final class HeaderViewController: UIViewController {
 
     public override func viewIsAppearing(_ animated: Bool) {
         super.viewIsAppearing(animated)
-        panGestureRelay.cleanupOrphanedPanGestureIfNeeded()
+        scrollViewPanGestureRelay.cleanupOrphanedPanGestureIfNeeded()
         attachInitialScrollViewIfNeeded()
     }
 
@@ -250,6 +250,7 @@ public final class HeaderViewController: UIViewController {
 
     public override func viewDidLayoutSubviews() {
         super.viewDidLayoutSubviews()
+        scrollViewPanGestureRelay.cleanupOrphanedPanGestureIfNeeded()
         attachInitialScrollViewIfNeeded()
         updateLayoutAttributesSafeAreaInsets()
         refreshHeaderLayout()

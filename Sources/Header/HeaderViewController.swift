@@ -234,10 +234,6 @@ public final class HeaderViewController: UIViewController {
         )
     }
 
-    @MainActor deinit {
-        pendingScrollOffsetSynchronizer.stopObservingPendingScrollOffsets()
-    }
-
     // MARK: - Header Child View Controllers
     /// Embeds a child view controller in the banner slot, or clears the slot when `nil`.
     public func setHeaderBanner(_ viewController: UIViewController?) {

@@ -305,4 +305,16 @@ struct HeaderCoreTests {
         #expect(containerVC.headerViewController === headerVC)
         #expect(leafVC.headerViewController === headerVC)
     }
+
+    @Test
+    func headerViewControllerDeallocatesSafelyWithoutPendingSynchronizerAccess() {
+        weak var weakHeaderVC: HeaderViewController?
+        do {
+            let rootVC = UIViewController()
+            let headerVC = HeaderViewController(rootViewController: rootVC)
+            weakHeaderVC = headerVC
+            headerVC.loadViewIfNeeded()
+        }
+        #expect(weakHeaderVC == nil)
+    }
 }

@@ -419,4 +419,85 @@ struct HeaderCoreTests {
         #expect(rootVC.scrollView.panGestureRecognizer.view === headerVC.view)
         #expect(abs(rootVC.additionalSafeAreaInsets.top - 240) <= 1.0)
     }
+
+    @Test
+    func pendingScrollOffsetSynchronizerClampsAfterLayoutResetFromZero() {
+        let activeScrollView = UIScrollView()
+        let pendingScrollView = UIScrollView()
+
+        let synchronizer = PendingScrollOffsetSynchronizer(
+            activeScrollView: { activeScrollView },
+            minimumHeaderHeight: { 44 },
+            safeAreaTop: { 50 }
+        )
+
+        // Active is pinned (100 >= -94); pending starts at 0 (no initial clamp needed).
+        activeScrollView.contentOffset = CGPoint(x: 0, y: 100)
+        pendingScrollView.contentOffset = CGPoint(x: 0, y: 0)
+        synchronizer.startObservingPendingScrollOffsets([pendingScrollView])
+        synchronizer.synchronizePendingScrollOffsets([pendingScrollView])
+        #expect(abs(pendingScrollView.contentOffset.y - 0) <= 0.5)
+
+        // UIKit layout subsequently resets pendingScrollView to -adjustedContentInset.top (-200) -> synchronizer must clamp to -94.
+        pendingScrollView.contentOffset = CGPoint(x: 0, y: -200)
+        #expect(abs(pendingScrollView.contentOffset.y - (-94)) <= 0.5)
+    }
+
+    @Test
+    func headerViewHitTestRespectsPalettePriorityAndClipsToBounds() {
+        let headerView = HeaderView(frame: CGRect(x: 0, y: 0, width: 320, height: 220))
+        headerView.extendsContentViewHitArea = true
+
+        let contentView = UIView()
+        contentView.clipsToBounds = false
+        contentView.heightAnchor.constraint(equalToConstant: 100).isActive = true
+
+        let downwardButton = UIButton(frame: CGRect(x: 20, y: 80, width: 80, height: 60))
+        contentView.addSubview(downwardButton)
+
+        let paletteView = UIView()
+        paletteView.heightAnchor.constraint(equalToConstant: 44).isActive = true
+
+        headerView.contentView = contentView
+        headerView.paletteView = paletteView
+        headerView.layoutIfNeeded()
+
+        // Touch in palette area should hit paletteView (higher z-order), not downwardButton extending from contentView.
+        let pointInPalette = headerView.convert(CGPoint(x: 40, y: 10), from: paletteView)
+        #expect(headerView.hitTest(pointInPalette, with: nil) === paletteView)
+
+        // With clipsToBounds = true, touches outside HeaderView bounds must return nil.
+        headerView.clipsToBounds = true
+        let outsidePoint = CGPoint(x: 40, y: -20)
+        #expect(headerView.hitTest(outsidePoint, with: nil) == nil)
+    }
+
+    @Test
+    func fallbackWillTransitionDoesNotJumpTransformBeforeCommit() {
+        let rootVC = UIViewController()
+        let headerVC = HeaderViewController(rootViewController: rootVC)
+
+        let bannerView = UIView()
+        bannerView.heightAnchor.constraint(equalToConstant: 200).isActive = true
+        let paletteView = UIView()
+        paletteView.heightAnchor.constraint(equalToConstant: 40).isActive = true
+        headerVC.headerView.bannerView = bannerView
+        headerVC.headerView.paletteView = paletteView
+
+        let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 390, height: 844))
+        window.rootViewController = headerVC
+        window.makeKeyAndVisible()
+        headerVC.viewIsAppearing(false)
+        headerVC.view.layoutIfNeeded()
+
+        let initialTy = rootVC.view.transform.ty
+        #expect(abs(initialTy - 200) <= 1.0)
+
+        let incomingScrollView = UIScrollView()
+        headerVC.willTransition(to: [incomingScrollView])
+        #expect(abs(rootVC.view.transform.ty - initialTy) <= 1.0)
+
+        headerVC.didCancelTransition()
+        #expect(abs(rootVC.view.transform.ty - initialTy) <= 1.0)
+    }
 }

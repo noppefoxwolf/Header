@@ -59,11 +59,7 @@ final class PagesViewController: UIPageViewController, UIPageViewControllerDeleg
     }
 
     func pageViewController(_ pageViewController: UIPageViewController, willTransitionTo pendingViewControllers: [UIViewController]) {
-        guard let headerViewController else { return }
-        let scrollViews = pendingViewControllers.compactMap { $0.contentScrollView(for: .top) }
-        if !scrollViews.isEmpty {
-            headerViewController.willTransition(to: scrollViews)
-        }
+        headerViewController?.willTransition(to: pendingViewControllers)
     }
 
     func pageViewController(_ pageViewController: UIPageViewController, didFinishAnimating finished: Bool, previousViewControllers: [UIViewController], transitionCompleted completed: Bool) {

@@ -5,7 +5,7 @@ import UIKit
 @MainActor
 final class PendingScrollOffsetSynchronizer {
     private var pendingContentOffsetCancellables = Set<AnyCancellable>()
-    private var targetOffsets: [ObjectIdentifier: CGFloat] = [:]
+    private var currentSynchronization: PendingOffsetSync?
     private var isSynchronizingPendingOffsets = false
 
     private let activeScrollView: () -> UIScrollView?
@@ -31,40 +31,31 @@ final class PendingScrollOffsetSynchronizer {
         isSynchronizingPendingOffsets = true
         defer { isSynchronizingPendingOffsets = false }
 
-        targetOffsets.removeAll(keepingCapacity: true)
-
         let synchronization = PendingOffsetSync(
             currentOffsetY: Double(activeScrollView.contentOffset.y),
             minimumHeaderHeight: Double(minimumHeaderHeight()),
             safeAreaTop: Double(safeAreaTop())
         )
+        currentSynchronization = synchronization
 
         for pendingScrollView in pendingScrollViews {
-            guard let targetOffsetY = synchronization.targetOffsetY(
-                forPendingOffsetY: Double(pendingScrollView.contentOffset.y)
-            ), targetOffsetY.isFinite else {
-                continue
-            }
-            let targetY = CGFloat(targetOffsetY)
-            targetOffsets[ObjectIdentifier(pendingScrollView)] = targetY
-            applyTargetOffsetIfNeeded(targetY, to: pendingScrollView)
+            applySynchronization(synchronization, to: pendingScrollView)
         }
     }
 
     func startObservingPendingScrollOffsets(_ pendingScrollViews: [UIScrollView]) {
         stopObservingPendingScrollOffsets()
         for pendingScrollView in pendingScrollViews {
-            let id = ObjectIdentifier(pendingScrollView)
             pendingScrollView.publisher(for: \.contentOffset)
                 .dropFirst()
                 .removeDuplicates()
                 .sink { [weak self, weak pendingScrollView] _ in
                     guard let self, let pendingScrollView else { return }
                     guard !self.isSynchronizingPendingOffsets else { return }
-                    guard let targetY = self.targetOffsets[id] else { return }
+                    guard let synchronization = self.currentSynchronization else { return }
                     self.isSynchronizingPendingOffsets = true
                     defer { self.isSynchronizingPendingOffsets = false }
-                    self.applyTargetOffsetIfNeeded(targetY, to: pendingScrollView)
+                    self.applySynchronization(synchronization, to: pendingScrollView)
                 }
                 .store(in: &pendingContentOffsetCancellables)
         }
@@ -73,11 +64,16 @@ final class PendingScrollOffsetSynchronizer {
     func stopObservingPendingScrollOffsets() {
         pendingContentOffsetCancellables.forEach { $0.cancel() }
         pendingContentOffsetCancellables.removeAll(keepingCapacity: true)
-        targetOffsets.removeAll(keepingCapacity: true)
+        currentSynchronization = nil
     }
 
-    private func applyTargetOffsetIfNeeded(_ targetY: CGFloat, to scrollView: UIScrollView) {
-        guard targetY.isFinite, scrollView.contentOffset.x.isFinite else { return }
+    private func applySynchronization(_ synchronization: PendingOffsetSync, to scrollView: UIScrollView) {
+        guard let targetOffsetY = synchronization.targetOffsetY(
+            forPendingOffsetY: Double(scrollView.contentOffset.y)
+        ), targetOffsetY.isFinite, scrollView.contentOffset.x.isFinite else {
+            return
+        }
+        let targetY = CGFloat(targetOffsetY)
         if abs(scrollView.contentOffset.y - targetY) > 0.5 {
             scrollView.contentOffset = CGPoint(x: scrollView.contentOffset.x, y: targetY)
         }

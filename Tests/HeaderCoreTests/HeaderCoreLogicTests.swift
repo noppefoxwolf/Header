@@ -201,4 +201,48 @@ struct HeaderCoreLogicTests {
         #expect(pinnedSync.targetOffsetY(forPendingOffsetY: -180) == -94)
         #expect(pinnedSync.targetOffsetY(forPendingOffsetY: 20) == nil)
     }
+
+    @Test
+    func fallbackScrollMetricsMatchExactTallHeaderCollapseRange() {
+        let metrics = FallbackScrollMetrics.calculate(
+            viewportHeight: 844,
+            inset: -59,
+            minimumHeaderHeight: 34,
+            headerHeight: 1400,
+            safeAreaTop: 59
+        )
+        #expect(metrics.contentInsetTop == 1400)
+        #expect(metrics.contentHeight == 751)
+        #expect(metrics.maxHeaderShift == 1307)
+
+        // At resting offset (-1400), adjustedTopOffset == 0; at max offset (contentHeight - viewportHeight = -93), adjustedTopOffset == maxHeaderShift.
+        let minOffsetY = -metrics.contentInsetTop
+        let maxOffsetY = metrics.contentHeight - 844
+        #expect(minOffsetY + metrics.contentInsetTop == 0)
+        #expect(maxOffsetY + metrics.contentInsetTop == metrics.maxHeaderShift)
+    }
+
+    @Test
+    func fallbackScrollMetricsPreservesScrollProgressAcrossHeightChanges() {
+        let updated = FallbackScrollMetrics.calculate(
+            viewportHeight: 844,
+            inset: -59,
+            minimumHeaderHeight: 34,
+            headerHeight: 1200,
+            safeAreaTop: 59
+        )
+        // Initial setup (previousInsetTop == 0) starts at resting offset (-1200).
+        #expect(updated.preservedOffsetY(previousOffsetY: 0, previousInsetTop: 0, isUserInteracting: false) == -1200)
+
+        // Previously scrolled 500pt down on a 1400pt header (offsetY = -900, insetTop = 1400) -> preserves 500pt progress (-700 on 1200pt header).
+        #expect(updated.preservedOffsetY(previousOffsetY: -900, previousInsetTop: 1400, isUserInteracting: false) == -700)
+
+        // Previously scrolled past the new maxHeaderShift -> clamps to pinned offset (-93).
+        #expect(updated.preservedOffsetY(previousOffsetY: -93, previousInsetTop: 1400, isUserInteracting: false) == -93)
+
+        // Non-scrollable top additional safe area tracks the header bottom edge without going negative.
+        #expect(FallbackScrollMetrics.nonScrollableTopAdditionalSafeAreaInset(headerBottomConstant: 1400, safeAreaTop: 59) == 1341)
+        #expect(FallbackScrollMetrics.nonScrollableTopAdditionalSafeAreaInset(headerBottomConstant: 93, safeAreaTop: 59) == 34)
+        #expect(FallbackScrollMetrics.nonScrollableTopAdditionalSafeAreaInset(headerBottomConstant: 40, safeAreaTop: 59) == 0)
+    }
 }

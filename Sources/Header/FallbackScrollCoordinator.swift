@@ -64,15 +64,22 @@ final class FallbackScrollCoordinator {
         let sizeChanged = abs(scrollView.contentSize.width - targetContentSize.width) > 0.5
             || abs(scrollView.contentSize.height - targetContentSize.height) > 0.5
 
+        let isUserInteracting = scrollView.isDragging || scrollView.isDecelerating
         let targetOffsetY: CGFloat
         switch offsetBehavior {
         case .preserveCurrent:
             guard insetChanged || sizeChanged else { return }
+            if isUserInteracting, !insetChanged {
+                isUpdatingMetrics = true
+                defer { isUpdatingMetrics = false }
+                scrollView.contentSize = targetContentSize
+                return
+            }
             targetOffsetY = CGFloat(
                 metrics.preservedOffsetY(
                     previousOffsetY: Double(scrollView.contentOffset.y),
                     previousInsetTop: Double(scrollView.contentInset.top),
-                    isUserInteracting: scrollView.isDragging || scrollView.isDecelerating
+                    isUserInteracting: isUserInteracting
                 )
             )
         case .match(let sourceScrollView):

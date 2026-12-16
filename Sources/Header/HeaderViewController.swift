@@ -239,6 +239,7 @@ public final class HeaderViewController: UIViewController {
 
     public override func viewIsAppearing(_ animated: Bool) {
         super.viewIsAppearing(animated)
+        panGestureRelay.cleanupOrphanedPanGestureIfNeeded()
         attachInitialScrollViewIfNeeded()
     }
 
@@ -396,9 +397,7 @@ public final class HeaderViewController: UIViewController {
             viewController.loadViewIfNeeded()
             return viewController.contentScrollView(for: .top)
         }
-        if !scrollViews.isEmpty {
-            willTransition(to: scrollViews)
-        }
+        willTransition(to: scrollViews)
     }
 
     /// Completes a page transition and activates `scrollView`, or switches to fallback header scrolling while preserving the current header position when `nil` (for non-scrollable pages).
@@ -413,6 +412,9 @@ public final class HeaderViewController: UIViewController {
         updateNonScrollableContentTransform()
         activeScrollViewCoordinator.startObserving(scrollView)
         additionalSafeAreaInsetsCoordinator.updateObservedScrollViews([scrollView])
+        if scrollView.window != nil {
+            rootViewController.view.layoutIfNeeded()
+        }
         applyHeaderLayout(for: scrollView)
     }
 

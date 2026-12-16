@@ -17,6 +17,7 @@ public final class HeaderView: UIView {
     private var lastReportedMetrics: LayoutMetrics?
 
     weak var delegate: (any HeaderViewDelegate)?
+    var isStretched: Bool = false
 
     /// The top stretchable banner view, or `nil` when empty.
     public var bannerView: UIView? {
@@ -132,14 +133,7 @@ public final class HeaderView: UIView {
         stackView.distribution = .fill
         stackView.translatesAutoresizingMaskIntoConstraints = false
         stackView.onLayoutSubviews = { [weak self] in
-            guard let self else { return }
-            if let cachedMetrics = self.cachedMetrics,
-               abs(Double(self.bounds.width) - cachedMetrics.width) <= 0.5,
-               self.bounds.height > CGFloat(cachedMetrics.totalHeight) + 0.5,
-               abs(self._contentView.bounds.height - CGFloat(cachedMetrics.contentHeight)) <= 0.5,
-               abs(self._paletteView.bounds.height - CGFloat(cachedMetrics.paletteHeight)) <= 0.5 {
-                return
-            }
+            guard let self, !self.isStretched else { return }
             self.notifyLayoutHeightChangeIfNeeded()
         }
         

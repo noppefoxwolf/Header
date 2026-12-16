@@ -544,6 +544,7 @@ public final class HeaderViewController: UIViewController {
 
     private func applyInitialHeaderLayout() {
         guard isViewLoaded else { return }
+        headerView.isStretched = false
         headerViewLayoutCoordinator.applyInitialLayout(
             inset: topInset,
             minimumHeaderHeight: minimumHeaderHeight,
@@ -561,6 +562,7 @@ public final class HeaderViewController: UIViewController {
             safeAreaTop: view.safeAreaInsets.top,
             contentViewTopOffset: contentViewTopOffset
         )
+        headerView.isStretched = (state == .stretched)
         updateNonScrollableContentTransform()
         scrollState = ScrollState(from: state)
     }

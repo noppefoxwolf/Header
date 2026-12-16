@@ -506,4 +506,34 @@ struct HeaderViewControllerTests {
         headerVC.didCancelTransition()
         #expect(abs(rootVC.view.transform.ty - initialTy) <= 1.0)
     }
+
+    @Test
+    func headerViewRecalculatesHeightWhenBannerGrowsDynamically() {
+        let headerView = HeaderView(frame: CGRect(x: 0, y: 0, width: 320, height: 300))
+
+        let bannerView = UIView()
+        let bannerHeight = bannerView.heightAnchor.constraint(equalToConstant: 120)
+        bannerHeight.isActive = true
+
+        let contentView = UIView()
+        contentView.heightAnchor.constraint(equalToConstant: 100).isActive = true
+
+        let paletteView = UIView()
+        paletteView.heightAnchor.constraint(equalToConstant: 34).isActive = true
+
+        headerView.bannerView = bannerView
+        headerView.contentView = contentView
+        headerView.paletteView = paletteView
+        headerView.layoutIfNeeded()
+
+        #expect(abs(headerView.headerViewHeight(for: 320) - 254) <= 1.0)
+
+        // Simulate banner growing dynamically (e.g. top safeAreaPadding applied to SwiftUI HeaderBannerView).
+        bannerHeight.constant = 220
+        headerView.frame.size.height = 354
+        headerView.setNeedsLayout()
+        headerView.layoutIfNeeded()
+
+        #expect(abs(headerView.headerViewHeight(for: 320) - 354) <= 1.0)
+    }
 }

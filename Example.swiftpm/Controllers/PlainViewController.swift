@@ -50,11 +50,6 @@ final class PlainViewController: UIViewController {
 
 extension PlainViewController: HeaderViewControllerDelegate {
     func headerViewController(_ headerViewController: HeaderViewController, scrollStateDidChange state: HeaderViewController.ScrollState) {
-        switch state {
-        case .shrinking(true), .pinned:
-            title = "PlainViewController"
-        default:
-            title = nil
-        }
+        title = state.isContentViewOverlappingSafeArea ? "PlainViewController" : nil
     }
 }

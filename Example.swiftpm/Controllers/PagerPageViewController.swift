@@ -52,15 +52,7 @@ extension PagerPageViewController: Pager.PageTabBarControllerDelegate {
         _ pageTabBarController: Pager.PageTabBarController,
         willTransitionTo pendingTabs: [PageTab]
     ) {
-        guard let headerViewController else { return }
-        let scrollViews = pendingTabs.compactMap { tab -> UIScrollView? in
-            let viewController = tab.viewController
-            viewController.loadViewIfNeeded()
-            return viewController.contentScrollView(for: .top)
-        }
-        if !scrollViews.isEmpty {
-            headerViewController.willTransition(to: scrollViews)
-        }
+        headerViewController?.willTransition(to: pendingTabs.map(\.viewController))
     }
 
     func pageTabBarController(
@@ -75,12 +67,7 @@ extension PagerPageViewController: Pager.PageTabBarControllerDelegate {
 
 extension PagerPageViewController: HeaderViewControllerDelegate {
     func headerViewController(_ headerViewController: HeaderViewController, scrollStateDidChange state: HeaderViewController.ScrollState) {
-        switch state {
-        case .shrinking(true), .pinned:
-            title = "Pager.PageTabBarController"
-        default:
-            title = nil
-        }
+        title = state.isContentViewOverlappingSafeArea ? "Pager.PageTabBarController" : nil
     }
 }
 

@@ -3,6 +3,15 @@ public enum ScrollState: Equatable, Hashable, Sendable {
     case shrinking(isContentViewOverlappingSafeArea: Bool)
     case pinned
 
+    public var isContentViewOverlappingSafeArea: Bool {
+        switch self {
+        case .shrinking(true), .pinned:
+            return true
+        case .stretched, .shrinking(false):
+            return false
+        }
+    }
+
     public init(
         adjustedTopOffset: Double,
         maxHeaderShift: Double,

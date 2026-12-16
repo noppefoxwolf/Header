@@ -159,12 +159,7 @@ private extension CollectionViewController {
 
 extension CollectionViewController: HeaderViewControllerDelegate {
     func headerViewController(_ headerViewController: HeaderViewController, scrollStateDidChange state: HeaderViewController.ScrollState) {
-        switch state {
-        case .shrinking(true), .pinned:
-            title = "UICollectionViewController"
-        default:
-            title = nil
-        }
+        title = state.isContentViewOverlappingSafeArea ? "UICollectionViewController" : nil
     }
 }
 

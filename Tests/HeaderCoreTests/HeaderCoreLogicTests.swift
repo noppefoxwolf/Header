@@ -247,4 +247,26 @@ struct HeaderCoreLogicTests {
         #expect(FallbackScrollMetrics.nonScrollableContentTranslationY(headerBottomConstant: 500, minimumHeaderHeight: 34, safeAreaTop: 59) == 407)
         #expect(FallbackScrollMetrics.nonScrollableContentTranslationY(headerBottomConstant: 93, minimumHeaderHeight: 34, safeAreaTop: 59) == 0)
     }
+
+    @Test
+    func scrollStateIsContentViewOverlappingSafeAreaMatchesCollapsedStates() {
+        #expect(ScrollState.stretched.isContentViewOverlappingSafeArea == false)
+        #expect(ScrollState.shrinking(isContentViewOverlappingSafeArea: false).isContentViewOverlappingSafeArea == false)
+        #expect(ScrollState.shrinking(isContentViewOverlappingSafeArea: true).isContentViewOverlappingSafeArea == true)
+        #expect(ScrollState.pinned.isContentViewOverlappingSafeArea == true)
+    }
+
+    @Test
+    func fallbackScrollMetricsPreservesNegativeOffsetWhileUserIsInteracting() {
+        let metrics = FallbackScrollMetrics.calculate(
+            viewportHeight: 844,
+            inset: -59,
+            minimumHeaderHeight: 34,
+            headerHeight: 300,
+            safeAreaTop: 59
+        )
+        // Stretched by 40pt (adjustedTopOffset = -40) is preserved during active interaction, clamped to 0 otherwise.
+        #expect(metrics.preservedOffsetY(previousOffsetY: -340, previousInsetTop: 300, isUserInteracting: true) == -340)
+        #expect(metrics.preservedOffsetY(previousOffsetY: -340, previousInsetTop: 300, isUserInteracting: false) == -300)
+    }
 }

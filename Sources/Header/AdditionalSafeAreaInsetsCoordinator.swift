@@ -104,7 +104,7 @@ final class AdditionalSafeAreaInsetsCoordinator {
         )
         let bottomInset = currentBottomInsetValue
         var updatedInsets = rootViewController.additionalSafeAreaInsets
-        if abs(updatedInsets.top - topInset) > 0.5 || updatedInsets.bottom != bottomInset {
+        if abs(updatedInsets.top - topInset) > 0.5 || abs(updatedInsets.bottom - bottomInset) > 0.5 {
             updatedInsets.top = topInset
             updatedInsets.bottom = bottomInset
             rootViewController.additionalSafeAreaInsets = updatedInsets

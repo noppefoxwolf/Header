@@ -7,6 +7,7 @@ protocol HeaderViewDelegate: AnyObject {
     func headerView(_ headerView: HeaderView, didRemoveSubview subview: UIView)
 }
 
+/// A vertically stacked header view with optional banner, content, and pinned palette slots.
 public final class HeaderView: UIView {
     private let stackView = ObservedStackView()
     private var _bannerView: UIView = EmptyView()
@@ -49,6 +50,7 @@ public final class HeaderView: UIView {
         setup()
     }
 
+    @available(*, unavailable)
     required init?(coder: NSCoder) {
         fatalError("init(coder:) has not been implemented")
     }
@@ -130,7 +132,15 @@ public final class HeaderView: UIView {
         stackView.distribution = .fill
         stackView.translatesAutoresizingMaskIntoConstraints = false
         stackView.onLayoutSubviews = { [weak self] in
-            self?.notifyLayoutHeightChangeIfNeeded()
+            guard let self else { return }
+            if let cachedMetrics = self.cachedMetrics,
+               abs(Double(self.bounds.width) - cachedMetrics.width) <= 0.5,
+               self.bounds.height > CGFloat(cachedMetrics.totalHeight) + 0.5,
+               abs(self._contentView.bounds.height - CGFloat(cachedMetrics.contentHeight)) <= 0.5,
+               abs(self._paletteView.bounds.height - CGFloat(cachedMetrics.paletteHeight)) <= 0.5 {
+                return
+            }
+            self.notifyLayoutHeightChangeIfNeeded()
         }
         
         if _bannerView.superview != nil {
@@ -206,6 +216,18 @@ public final class HeaderView: UIView {
     public override func hitTest(_ point: CGPoint, with event: UIEvent?) -> UIView? {
         guard extendsContentViewHitArea else {
             return super.hitTest(point, with: event)
+        }
+        if clipsToBounds && !self.point(inside: point, with: event) {
+            return nil
+        }
+
+        if _paletteView.isUserInteractionEnabled,
+           !_paletteView.isHidden,
+           _paletteView.alpha > 0.01 {
+            let pointInPalette = convert(point, to: _paletteView)
+            if let hitView = _paletteView.hitTest(pointInPalette, with: event) {
+                return hitView
+            }
         }
         
         guard isUserInteractionEnabled,

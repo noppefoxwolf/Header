@@ -14,6 +14,7 @@ struct HeaderBannerView: View {
                 .backgroundExtensionEffect()
         } else {
             image
+                .ignoresSafeArea(.container, edges: .top)
         }
     }
     
@@ -21,6 +22,7 @@ struct HeaderBannerView: View {
         Image(imageStyle.resource)
             .resizable()
             .scaledToFill()
+            .clipped()
     }
 
     enum ImageStyle: Equatable {

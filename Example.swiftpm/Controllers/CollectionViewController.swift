@@ -117,8 +117,9 @@ final class CollectionViewController: UICollectionViewController {
             applySnapshot()
             return
         }
+        let delay = applyDelay
         Task { [weak self] in
-            try? await Task.sleep(for: .seconds(applyDelay))
+            try? await Task.sleep(for: .seconds(delay))
             self?.applySnapshot()
         }
     }

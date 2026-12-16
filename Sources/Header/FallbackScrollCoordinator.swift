@@ -42,7 +42,6 @@ final class FallbackScrollCoordinator {
 
     func updateMetrics(
         viewportSize: CGSize,
-        inset: CGFloat,
         minimumHeaderHeight: CGFloat,
         headerHeight: CGFloat,
         safeAreaTop: CGFloat,
@@ -50,7 +49,6 @@ final class FallbackScrollCoordinator {
     ) {
         let metrics = FallbackScrollMetrics.calculate(
             viewportHeight: Double(viewportSize.height),
-            inset: Double(inset),
             minimumHeaderHeight: Double(minimumHeaderHeight),
             headerHeight: Double(headerHeight),
             safeAreaTop: Double(safeAreaTop)

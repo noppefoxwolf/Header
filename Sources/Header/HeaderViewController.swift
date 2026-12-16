@@ -62,6 +62,11 @@ public final class HeaderViewController: UIViewController {
             return false
         }
 
+        var allowsInitialExternalAttachment: Bool {
+            if case .fallback(let allowsInitial) = self { return allowsInitial }
+            return false
+        }
+
         var externalScrollView: UIScrollView? {
             if case .external(let scrollView) = self { return scrollView }
             return nil
@@ -134,24 +139,13 @@ public final class HeaderViewController: UIViewController {
         headerView.paletteHeight(for: view.bounds.width)
     }
 
-    private var topInset: CGFloat {
-        -view.safeAreaInsets.top
-    }
-
     // MARK: - Child View Controller
     /// The embedded content view controller displayed beneath the header.
     public let rootViewController: UIViewController
 
-    private struct WeakViewController {
-        weak var value: UIViewController?
-    }
-
     private var topBarBackgroundContainerView: UIView?
     private var topBarBackgroundHeightConstraint: NSLayoutConstraint?
     private var scrollSource: ScrollSource = .unattached
-    private weak var activeNonScrollableViewController: UIViewController?
-    private var pendingNonScrollableViewControllers: [WeakViewController] = []
-    private var injectedNonScrollableTopInsets: [ObjectIdentifier: (vc: WeakViewController, appliedTop: CGFloat)] = [:]
 
     /// Creates a header container wrapping `rootViewController`.
     public init(rootViewController: UIViewController) {
@@ -176,6 +170,9 @@ public final class HeaderViewController: UIViewController {
 
     private let fallbackScrollCoordinator = FallbackScrollCoordinator()
     private let scrollViewPanGestureRelay = ScrollViewPanGestureRelay()
+    private lazy var nonScrollableContentCoordinator = NonScrollableContentCoordinator(
+        rootViewController: rootViewController
+    )
 
     private lazy var headerViewLayoutCoordinator = HeaderViewLayoutCoordinator(
         headerTopConstraint: headerTopConstraint,
@@ -197,7 +194,7 @@ public final class HeaderViewController: UIViewController {
 
     private lazy var additionalSafeAreaInsetsCoordinator = AdditionalSafeAreaInsetsCoordinator(
         rootViewController: rootViewController,
-        inset: { [weak self] in self?.topInset ?? 0 },
+        safeAreaTop: { [weak self] in self?.view.safeAreaInsets.top ?? 0 },
         headerViewHeight: { [weak self] in
             self?.headerViewHeight ?? 0
         },
@@ -210,13 +207,15 @@ public final class HeaderViewController: UIViewController {
             return max(0, availableHeight)
         },
         topInsetOverride: { [weak self] in
-            guard let self,
-                  self.scrollSource.isFallback,
-                  self.activeNonScrollableViewController == nil || self.activeNonScrollableViewController === self.rootViewController else {
-                return nil
-            }
-            let metrics = self.nonScrollableLayoutMetrics()
-            return max(0, self.minimumHeaderHeight) + metrics.safeAreaExtraTop
+            guard let self, self.isViewLoaded else { return nil }
+            return self.nonScrollableContentCoordinator.rootTopInsetOverride(
+                isFallbackActive: self.scrollSource.isFallback,
+                headerBottomConstant: self.headerBottomConstraint.constant,
+                viewportHeight: self.view.bounds.height,
+                minimumHeaderHeight: self.minimumHeaderHeight,
+                safeAreaTop: self.view.safeAreaInsets.top,
+                safeAreaBottom: self.view.safeAreaInsets.bottom
+            )
         }
     )
     private lazy var activeScrollViewCoordinator = ActiveScrollViewCoordinator(
@@ -409,18 +408,18 @@ public final class HeaderViewController: UIViewController {
     /// Begins synchronizing scroll offsets for incoming page view controllers by loading their views and resolving `contentScrollView(for: .top)`.
     public func willTransition(to pendingViewControllers: [UIViewController]) {
         var scrollViews: [UIScrollView] = []
-        var nonScrollable: [WeakViewController] = []
+        var nonScrollable: [UIViewController] = []
         for viewController in pendingViewControllers {
             viewController.loadViewIfNeeded()
             if let scrollView = viewController.contentScrollView(for: .top) {
                 scrollViews.append(scrollView)
             } else {
-                nonScrollable.append(WeakViewController(value: viewController))
+                nonScrollable.append(viewController)
             }
         }
-        pendingNonScrollableViewControllers = nonScrollable
+        nonScrollableContentCoordinator.setPendingViewControllers(nonScrollable)
         willTransition(to: scrollViews)
-        updateNonScrollableContentTransform()
+        applyNonScrollableContentLayout()
     }
 
     /// Completes a page transition and activates `scrollView`, or switches to fallback header scrolling while preserving the current header position when `nil` (for non-scrollable pages).
@@ -430,32 +429,29 @@ public final class HeaderViewController: UIViewController {
 
     private func didFinishTransition(to scrollView: UIScrollView?, nonScrollableViewController: UIViewController?) {
         pendingScrollOffsetSynchronizer.stopObservingPendingScrollOffsets()
-        pendingNonScrollableViewControllers.removeAll(keepingCapacity: true)
+        nonScrollableContentCoordinator.clearPendingViewControllers()
         guard let scrollView else {
-            activeNonScrollableViewController = nonScrollableViewController
+            nonScrollableContentCoordinator.setActiveViewController(nonScrollableViewController)
             let offsetBehavior: FallbackScrollCoordinator.OffsetBehavior = activeScrollView.map { .match($0) } ?? .reset
             activateFallbackScrollView(allowsInitialExternalAttachment: false, offsetBehavior: offsetBehavior)
             return
         }
-        activeNonScrollableViewController = nil
+
+        nonScrollableContentCoordinator.setActiveViewController(nil)
         let wasFallback = scrollSource.isFallback
-        let isInitialAttachmentFromFallback: Bool
-        if case .fallback(let allowsInitial) = scrollSource {
-            isInitialAttachmentFromFallback = allowsInitial
-        } else {
-            isInitialAttachmentFromFallback = false
-        }
         let fallbackScrollView = fallbackScrollCoordinator.scrollView
-        let fallbackWasAtTop = abs(fallbackScrollView.contentOffset.y + fallbackScrollView.contentInset.top) <= 1.0
-        let fallbackSync: PendingOffsetSync? = (wasFallback && !(isInitialAttachmentFromFallback && fallbackWasAtTop))
-            ? PendingOffsetSync(
-                currentOffsetY: Double(fallbackScrollView.contentOffset.y),
+        let fallbackSync: PendingOffsetSync? = wasFallback
+            ? PendingOffsetSync.forFallbackToExternalTransition(
+                fallbackOffsetY: Double(fallbackScrollView.contentOffset.y),
+                fallbackInsetTop: Double(fallbackScrollView.contentInset.top),
+                allowsInitialExternalAttachment: scrollSource.allowsInitialExternalAttachment,
                 minimumHeaderHeight: Double(minimumHeaderHeight),
                 safeAreaTop: Double(view.safeAreaInsets.top)
             )
             : nil
+
         scrollSource = .external(scrollView)
-        updateNonScrollableContentTransform()
+        applyNonScrollableContentLayout()
         additionalSafeAreaInsetsCoordinator.updateObservedScrollViews([scrollView])
         if wasFallback, scrollView.window != nil {
             rootViewController.view.layoutIfNeeded()
@@ -481,8 +477,8 @@ public final class HeaderViewController: UIViewController {
     /// Cancels an in-flight page transition and restores observation to the previously active scroll view.
     public func didCancelTransition() {
         pendingScrollOffsetSynchronizer.stopObservingPendingScrollOffsets()
-        pendingNonScrollableViewControllers.removeAll(keepingCapacity: true)
-        updateNonScrollableContentTransform()
+        nonScrollableContentCoordinator.clearPendingViewControllers()
+        applyNonScrollableContentLayout()
         additionalSafeAreaInsetsCoordinator.updateObservedScrollViews(
             scrollSource.externalScrollView.map { [$0] } ?? []
         )
@@ -503,7 +499,6 @@ public final class HeaderViewController: UIViewController {
     private func updateFallbackScrollMetrics(offsetBehavior: FallbackScrollCoordinator.OffsetBehavior) {
         fallbackScrollCoordinator.updateMetrics(
             viewportSize: view.bounds.size,
-            inset: topInset,
             minimumHeaderHeight: minimumHeaderHeight,
             headerHeight: headerViewHeight,
             safeAreaTop: view.safeAreaInsets.top,
@@ -611,7 +606,6 @@ public final class HeaderViewController: UIViewController {
         guard isViewLoaded else { return }
         headerView.isStretched = false
         headerViewLayoutCoordinator.applyInitialLayout(
-            inset: topInset,
             minimumHeaderHeight: minimumHeaderHeight,
             headerHeight: headerViewHeight,
             safeAreaTop: view.safeAreaInsets.top
@@ -621,76 +615,29 @@ public final class HeaderViewController: UIViewController {
     private func applyHeaderLayout(for scrollView: UIScrollView) {
         let state = headerViewLayoutCoordinator.applyLayout(
             for: scrollView,
-            inset: topInset,
             minimumHeaderHeight: minimumHeaderHeight,
             headerHeight: headerViewHeight,
             safeAreaTop: view.safeAreaInsets.top,
             contentViewTopOffset: contentViewTopOffset
         )
         headerView.isStretched = (state == .stretched)
-        updateNonScrollableContentTransform()
+        applyNonScrollableContentLayout()
         scrollState = ScrollState(from: state)
     }
 
-    private func nonScrollableLayoutMetrics() -> (safeAreaExtraTop: CGFloat, overflowTranslationY: CGFloat) {
-        let safeAreaTop = view.safeAreaInsets.top
-        let safeAreaBottom = view.safeAreaInsets.bottom
-        let desiredExtraTop = max(0, headerBottomConstraint.constant - safeAreaTop - minimumHeaderHeight)
-        let maxUsableTop = max(0, view.bounds.height - safeAreaTop - safeAreaBottom - minimumHeaderHeight)
-        let safeAreaExtraTop = min(desiredExtraTop, maxUsableTop)
-        let overflowTranslationY = max(0, desiredExtraTop - safeAreaExtraTop)
-        return (safeAreaExtraTop, overflowTranslationY)
-    }
-
-    private func updateNonScrollableContentTransform() {
+    private func applyNonScrollableContentLayout() {
         guard isViewLoaded else { return }
-        let metrics = nonScrollableLayoutMetrics()
-
-        var targetChildVCs: [ObjectIdentifier: UIViewController] = [:]
-        for weakVC in pendingNonScrollableViewControllers {
-            if let vc = weakVC.value, vc !== rootViewController {
-                targetChildVCs[ObjectIdentifier(vc)] = vc
+        nonScrollableContentCoordinator.applyLayout(
+            isFallbackActive: scrollSource.isFallback,
+            headerBottomConstant: headerBottomConstraint.constant,
+            viewportHeight: view.bounds.height,
+            minimumHeaderHeight: minimumHeaderHeight,
+            safeAreaTop: view.safeAreaInsets.top,
+            safeAreaBottom: view.safeAreaInsets.bottom,
+            onRootSafeAreaNeedsRefresh: { [weak self] in
+                self?.additionalSafeAreaInsetsCoordinator.refresh()
             }
-        }
-        if scrollSource.isFallback,
-           let activeVC = activeNonScrollableViewController,
-           activeVC !== rootViewController {
-            targetChildVCs[ObjectIdentifier(activeVC)] = activeVC
-        }
-
-        for id in Array(injectedNonScrollableTopInsets.keys) where targetChildVCs[id] == nil {
-            if let entry = injectedNonScrollableTopInsets.removeValue(forKey: id),
-               let vc = entry.vc.value,
-               entry.appliedTop > 0 {
-                var insets = vc.additionalSafeAreaInsets
-                insets.top = max(0, insets.top - entry.appliedTop)
-                vc.additionalSafeAreaInsets = insets
-            }
-        }
-
-        for (id, vc) in targetChildVCs {
-            let currentApplied = injectedNonScrollableTopInsets[id]?.appliedTop ?? 0
-            let delta = metrics.safeAreaExtraTop - currentApplied
-            if abs(delta) > 0.5 {
-                var insets = vc.additionalSafeAreaInsets
-                insets.top = max(0, insets.top + delta)
-                vc.additionalSafeAreaInsets = insets
-                injectedNonScrollableTopInsets[id] = (WeakViewController(value: vc), metrics.safeAreaExtraTop)
-            }
-        }
-
-        if scrollSource.isFallback,
-           activeNonScrollableViewController == nil || activeNonScrollableViewController === rootViewController {
-            additionalSafeAreaInsetsCoordinator.refresh()
-        }
-
-        let targetTranslationY: CGFloat = scrollSource.isFallback ? metrics.overflowTranslationY : 0
-        if abs(rootViewController.view.transform.ty - targetTranslationY) > 0.5 ||
-           (targetTranslationY == 0 && !rootViewController.view.transform.isIdentity) {
-            rootViewController.view.transform = targetTranslationY == 0
-                ? .identity
-                : CGAffineTransform(translationX: 0, y: targetTranslationY)
-        }
+        )
     }
 
     private func shouldShowTopBarBackground(for state: ScrollState) -> Bool {

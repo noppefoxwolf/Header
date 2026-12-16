@@ -17,7 +17,9 @@ public final class HeaderView: UIView {
     private var lastReportedMetrics: LayoutMetrics?
 
     weak var delegate: (any HeaderViewDelegate)?
+    // Defer metric recomputation while stretched so pull-to-stretch bounds never pollute resting height.
     private var needsMetricsUpdateAfterStretch = false
+    // Tracks whether the most recent layout pass occurred while stretched so `bannerFittingHeight` ignores stretched bounds.
     private var wasStretchedInLastLayout = false
     var isStretched: Bool = false {
         didSet {
@@ -129,6 +131,7 @@ public final class HeaderView: UIView {
         // SwiftUI hosting views using safeAreaPadding + backgroundExtensionEffect can report
         // a compressed height that omits top safeAreaPadding when measured with height = 0,
         // while Auto Layout lays them out at their true unstretched height.
+        // Restrict this fallback to hosted views (`delegate != nil`) that were not stretched.
         if delegate != nil,
            !isStretched,
            !wasStretchedInLastLayout,
@@ -179,17 +182,7 @@ public final class HeaderView: UIView {
             }
             self.notifyLayoutHeightChangeIfNeeded()
         }
-        
-        if _bannerView.superview != nil {
-            _bannerView.removeFromSuperview()
-        }
-        if _contentView.superview != nil {
-            _contentView.removeFromSuperview()
-        }
-        if _paletteView.superview != nil {
-            _paletteView.removeFromSuperview()
-        }
-        
+
         stackView.addArrangedSubview(_bannerView)
         stackView.addArrangedSubview(_contentView)
         stackView.addArrangedSubview(_paletteView)

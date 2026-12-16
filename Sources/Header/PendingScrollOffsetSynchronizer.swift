@@ -76,14 +76,11 @@ final class PendingScrollOffsetSynchronizer {
     }
 
     private func makeSynchronization(from activeScrollView: UIScrollView) -> PendingOffsetSync {
-        let transformY = fallbackTransformY()
-        if transformY > 0.5 {
-            return .matchCurrent(offsetY: -Double(minimumHeaderHeight() + safeAreaTop()))
-        }
-        return PendingOffsetSync(
+        PendingOffsetSync.forActiveScrollView(
             currentOffsetY: Double(activeScrollView.contentOffset.y),
             minimumHeaderHeight: Double(minimumHeaderHeight()),
-            safeAreaTop: Double(safeAreaTop())
+            safeAreaTop: Double(safeAreaTop()),
+            fallbackOverflowTranslationY: Double(fallbackTransformY())
         )
     }
 

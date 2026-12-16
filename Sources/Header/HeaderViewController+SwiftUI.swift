@@ -29,7 +29,8 @@ final class LayoutAttributes {
     }
 }
 
-// workaround: safeAreaRegionsを有効にするとレイアウトでクラッシュするので、自前で送り込む
+// Workaround: Enabling `UIHostingController.safeAreaRegions` causes layout crashes in header slots,
+// so safe-area insets are injected manually through the environment instead.
 struct LayoutAttributesView<ContentView: View>: View {
     let rootView: ContentView
     
@@ -43,7 +44,7 @@ struct LayoutAttributesView<ContentView: View>: View {
         self.ignoreSafeAreaPadding = ignoreSafeAreaPadding
     }
     
-    // workaround: ignoreSafeArea(.bottom)を使うとimageのレイアウトがズレるのでここで無効化する
+    // Workaround: Using `.ignoresSafeArea(.bottom)` shifts image layout, so excluded edges are zeroed here.
     var body: some View {
         rootView
             .safeAreaPadding(.top, ignoreSafeAreaPadding.contains(.top) ? 0 : layoutAttributes.safeAreaPadding.top)
@@ -67,6 +68,7 @@ extension HeaderViewController {
         )
     }
 
+    // Disambiguates `setHeaderBannerView(nil)` without requiring an explicit generic type.
     /// Hosts an `EmptyView` in the banner slot, or clears the slot when `nil`.
     public func setHeaderBannerView(_ content: EmptyView?) {
         guard let content else {
@@ -91,6 +93,7 @@ extension HeaderViewController {
         )
     }
 
+    // Disambiguates `setHeaderContentView(nil)` without requiring an explicit generic type.
     /// Hosts an `EmptyView` in the content slot, or clears the slot when `nil`.
     public func setHeaderContentView(_ content: EmptyView?) {
         guard let content else {
@@ -115,6 +118,7 @@ extension HeaderViewController {
         )
     }
 
+    // Disambiguates `setHeaderPaletteView(nil)` without requiring an explicit generic type.
     /// Hosts an `EmptyView` in the palette slot, or clears the slot when `nil`.
     public func setHeaderPaletteView(_ content: EmptyView?) {
         guard let content else {
@@ -128,8 +132,7 @@ extension HeaderViewController {
 
     private func makeHostingController<ContentView: View>(
         _ content: ContentView,
-        ignoreSafeAreaPadding: Edge.Set,
-        tracksDynamicHeight: Bool = true
+        ignoreSafeAreaPadding: Edge.Set
     ) -> UIHostingController<some View> {
         let hostingController = HeaderHostingController(
             rootView: LayoutAttributesView(
@@ -140,11 +143,9 @@ extension HeaderViewController {
         hostingController.safeAreaRegions = []
         hostingController.sizingOptions = .intrinsicContentSize
         hostingController.view.backgroundColor = .clear
-        if tracksDynamicHeight {
-            hostingController.onViewDidLayoutSubviews = { [weak self] in
-                guard let self, !self.headerView.isStretched else { return }
-                self.headerView.setNeedsLayout()
-            }
+        hostingController.onViewDidLayoutSubviews = { [weak self] in
+            guard let self, !self.headerView.isStretched else { return }
+            self.headerView.setNeedsLayout()
         }
         return hostingController
     }

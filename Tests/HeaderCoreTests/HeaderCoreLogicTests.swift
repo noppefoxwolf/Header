@@ -72,7 +72,6 @@ struct HeaderCoreLogicTests {
         let stretched = HeaderLayout.calculate(
             contentOffsetY: -394,
             adjustedContentInsetTop: 364,
-            inset: -59,
             minimumHeaderHeight: 44,
             headerHeight: 364,
             safeAreaTop: 59,
@@ -86,7 +85,6 @@ struct HeaderCoreLogicTests {
         let shrinking = HeaderLayout.calculate(
             contentOffsetY: -264,
             adjustedContentInsetTop: 364,
-            inset: -59,
             minimumHeaderHeight: 44,
             headerHeight: 364,
             safeAreaTop: 59,
@@ -100,7 +98,6 @@ struct HeaderCoreLogicTests {
         let pinned = HeaderLayout.calculate(
             contentOffsetY: 0,
             adjustedContentInsetTop: 364,
-            inset: -59,
             minimumHeaderHeight: 44,
             headerHeight: 364,
             safeAreaTop: 59,
@@ -109,6 +106,25 @@ struct HeaderCoreLogicTests {
         #expect(pinned.state == .pinned)
         #expect(pinned.topConstant == -261)
         #expect(pinned.bottomConstant == 103)
+    }
+
+    @Test
+    func headerLayoutInitialRespectsMinimumSafeAreaFloor() {
+        let normal = HeaderLayout.initial(
+            minimumHeaderHeight: 44,
+            headerHeight: 364,
+            safeAreaTop: 59
+        )
+        #expect(normal.topConstant == 0)
+        #expect(normal.bottomConstant == 364)
+
+        let compact = HeaderLayout.initial(
+            minimumHeaderHeight: 44,
+            headerHeight: 44,
+            safeAreaTop: 59
+        )
+        #expect(compact.topConstant == 0)
+        #expect(compact.bottomConstant == 103)
     }
 
     @Test
@@ -127,21 +143,21 @@ struct HeaderCoreLogicTests {
         #expect(
             InsetCalculation.topAdditionalSafeAreaInset(
                 headerHeight: 44,
-                inset: -59,
+                safeAreaTop: 59,
                 minimumHeaderHeight: 44
             ) == 44
         )
         #expect(
             InsetCalculation.topAdditionalSafeAreaInset(
                 headerHeight: 0,
-                inset: -59,
+                safeAreaTop: 59,
                 minimumHeaderHeight: 0
             ) == 0
         )
         #expect(
             InsetCalculation.topAdditionalSafeAreaInset(
                 headerHeight: 364,
-                inset: -59,
+                safeAreaTop: 59,
                 minimumHeaderHeight: 44
             ) == 305
         )
@@ -204,10 +220,67 @@ struct HeaderCoreLogicTests {
     }
 
     @Test
+    func pendingOffsetSyncForActiveScrollViewHandlesFallbackOverflowTranslation() {
+        let normal = PendingOffsetSync.forActiveScrollView(
+            currentOffsetY: -250,
+            minimumHeaderHeight: 44,
+            safeAreaTop: 59,
+            fallbackOverflowTranslationY: 0
+        )
+        #expect(normal == .matchCurrent(offsetY: -250))
+
+        let overflowing = PendingOffsetSync.forActiveScrollView(
+            currentOffsetY: -1400,
+            minimumHeaderHeight: 44,
+            safeAreaTop: 59,
+            fallbackOverflowTranslationY: 320
+        )
+        #expect(overflowing == .matchCurrent(offsetY: -103))
+    }
+
+    @Test
+    func pendingOffsetSyncForFallbackToExternalTransitionSkipsOnlyRestingInitialAttachment() {
+        let restingInitial = PendingOffsetSync.forFallbackToExternalTransition(
+            fallbackOffsetY: -364,
+            fallbackInsetTop: 364,
+            allowsInitialExternalAttachment: true,
+            minimumHeaderHeight: 44,
+            safeAreaTop: 59
+        )
+        #expect(restingInitial == nil)
+
+        let scrolledInitial = PendingOffsetSync.forFallbackToExternalTransition(
+            fallbackOffsetY: -200,
+            fallbackInsetTop: 364,
+            allowsInitialExternalAttachment: true,
+            minimumHeaderHeight: 44,
+            safeAreaTop: 59
+        )
+        #expect(scrolledInitial == .matchCurrent(offsetY: -200))
+
+        let restingPageSwitch = PendingOffsetSync.forFallbackToExternalTransition(
+            fallbackOffsetY: -364,
+            fallbackInsetTop: 364,
+            allowsInitialExternalAttachment: false,
+            minimumHeaderHeight: 44,
+            safeAreaTop: 59
+        )
+        #expect(restingPageSwitch == .matchCurrent(offsetY: -364))
+
+        let pinnedPageSwitch = PendingOffsetSync.forFallbackToExternalTransition(
+            fallbackOffsetY: -93,
+            fallbackInsetTop: 364,
+            allowsInitialExternalAttachment: false,
+            minimumHeaderHeight: 34,
+            safeAreaTop: 59
+        )
+        #expect(pinnedPageSwitch == .clamp(minimumOffsetY: -93))
+    }
+
+    @Test
     func fallbackScrollMetricsMatchExactTallHeaderCollapseRange() {
         let metrics = FallbackScrollMetrics.calculate(
             viewportHeight: 844,
-            inset: -59,
             minimumHeaderHeight: 34,
             headerHeight: 1400,
             safeAreaTop: 59
@@ -227,7 +300,6 @@ struct HeaderCoreLogicTests {
     func fallbackScrollMetricsPreservesScrollProgressAcrossHeightChanges() {
         let updated = FallbackScrollMetrics.calculate(
             viewportHeight: 844,
-            inset: -59,
             minimumHeaderHeight: 34,
             headerHeight: 1200,
             safeAreaTop: 59
@@ -240,13 +312,45 @@ struct HeaderCoreLogicTests {
 
         // Previously scrolled past the new maxHeaderShift -> clamps to pinned offset (-93).
         #expect(updated.preservedOffsetY(previousOffsetY: -93, previousInsetTop: 1400, isUserInteracting: false) == -93)
+    }
 
-        // Non-scrollable content keeps a fixed top additional safe area (minimumHeaderHeight) and translates with the header bottom edge.
-        #expect(FallbackScrollMetrics.nonScrollableTopAdditionalSafeAreaInset(minimumHeaderHeight: 34) == 34)
-        #expect(FallbackScrollMetrics.nonScrollableTopAdditionalSafeAreaInset(minimumHeaderHeight: -10) == 0)
-        #expect(FallbackScrollMetrics.nonScrollableContentTranslationY(headerBottomConstant: 1400, minimumHeaderHeight: 34, safeAreaTop: 59) == 1307)
-        #expect(FallbackScrollMetrics.nonScrollableContentTranslationY(headerBottomConstant: 500, minimumHeaderHeight: 34, safeAreaTop: 59) == 407)
-        #expect(FallbackScrollMetrics.nonScrollableContentTranslationY(headerBottomConstant: 93, minimumHeaderHeight: 34, safeAreaTop: 59) == 0)
+    @Test
+    func nonScrollableLayoutSplitsSafeAreaAndOverflowTranslation() {
+        // Normal header fits within usable viewport height -> absorbed entirely by safeAreaExtraTop.
+        let normal = NonScrollableLayout.calculate(
+            headerBottomConstant: 364,
+            viewportHeight: 844,
+            minimumHeaderHeight: 44,
+            safeAreaTop: 59,
+            safeAreaBottom: 34
+        )
+        #expect(normal.safeAreaExtraTop == 261)
+        #expect(normal.overflowTranslationY == 0)
+        #expect(normal.rootTopAdditionalSafeAreaInset(minimumHeaderHeight: 44) == 305)
+
+        // Tall header exceeds usable viewport height (844 - 59 - 34 - 34 = 717) -> overflow spills into translation.
+        let tall = NonScrollableLayout.calculate(
+            headerBottomConstant: 1400,
+            viewportHeight: 844,
+            minimumHeaderHeight: 34,
+            safeAreaTop: 59,
+            safeAreaBottom: 34
+        )
+        #expect(tall.safeAreaExtraTop == 717)
+        #expect(tall.overflowTranslationY == 590)
+        #expect(tall.rootTopAdditionalSafeAreaInset(minimumHeaderHeight: 34) == 751)
+
+        // Pinned header -> neither extra safe area nor overflow translation.
+        let pinned = NonScrollableLayout.calculate(
+            headerBottomConstant: 93,
+            viewportHeight: 844,
+            minimumHeaderHeight: 34,
+            safeAreaTop: 59,
+            safeAreaBottom: 34
+        )
+        #expect(pinned.safeAreaExtraTop == 0)
+        #expect(pinned.overflowTranslationY == 0)
+        #expect(pinned.rootTopAdditionalSafeAreaInset(minimumHeaderHeight: -10) == 0)
     }
 
     @Test
@@ -261,7 +365,6 @@ struct HeaderCoreLogicTests {
     func fallbackScrollMetricsPreservesNegativeOffsetWhileUserIsInteracting() {
         let metrics = FallbackScrollMetrics.calculate(
             viewportHeight: 844,
-            inset: -59,
             minimumHeaderHeight: 34,
             headerHeight: 300,
             safeAreaTop: 59

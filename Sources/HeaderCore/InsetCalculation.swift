@@ -1,10 +1,10 @@
 public enum InsetCalculation {
     public static func topAdditionalSafeAreaInset(
         headerHeight: Double,
-        inset: Double,
+        safeAreaTop: Double,
         minimumHeaderHeight: Double
     ) -> Double {
-        max(max(0, minimumHeaderHeight), headerHeight + inset)
+        max(max(0, minimumHeaderHeight), headerHeight - safeAreaTop)
     }
 
     public static func bottomAdditionalSafeAreaInset(

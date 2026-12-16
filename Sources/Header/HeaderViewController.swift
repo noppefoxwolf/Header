@@ -409,11 +409,12 @@ public final class HeaderViewController: UIViewController {
             activateFallbackScrollView(allowsInitialExternalAttachment: false, offsetBehavior: offsetBehavior)
             return
         }
+        let wasFallback = scrollSource.isFallback
         scrollSource = .external(scrollView)
         updateNonScrollableContentTransform()
         activeScrollViewCoordinator.startObserving(scrollView)
         additionalSafeAreaInsetsCoordinator.updateObservedScrollViews([scrollView])
-        if scrollView.window != nil {
+        if wasFallback, scrollView.window != nil {
             rootViewController.view.layoutIfNeeded()
         }
         applyHeaderLayout(for: scrollView)

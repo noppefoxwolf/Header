@@ -4,11 +4,8 @@ import UIKit
 
 @MainActor
 final class PendingScrollOffsetSynchronizer {
-    private static let maxResyncAttemptsPerScrollView = 3
-
     private var pendingContentOffsetCancellables = Set<AnyCancellable>()
     private var currentSynchronization: PendingOffsetSync?
-    private var resyncAttempts: [ObjectIdentifier: Int] = [:]
     private var isSynchronizingPendingOffsets = false
 
     private let activeScrollView: () -> UIScrollView?
@@ -36,7 +33,6 @@ final class PendingScrollOffsetSynchronizer {
 
         let synchronization = makeSynchronization(from: activeScrollView)
         currentSynchronization = synchronization
-        resyncAttempts.removeAll(keepingCapacity: true)
 
         for pendingScrollView in pendingScrollViews where pendingScrollView !== activeScrollView {
             applySynchronization(synchronization, to: pendingScrollView)
@@ -53,9 +49,6 @@ final class PendingScrollOffsetSynchronizer {
                 .sink { [weak self, weak pendingScrollView] _ in
                     guard let self, let pendingScrollView else { return }
                     guard !self.isSynchronizingPendingOffsets else { return }
-                    let identifier = ObjectIdentifier(pendingScrollView)
-                    let attempts = self.resyncAttempts[identifier, default: 0]
-                    guard attempts < Self.maxResyncAttemptsPerScrollView else { return }
                     let synchronization: PendingOffsetSync
                     if let active = self.activeScrollView() {
                         synchronization = self.makeSynchronization(from: active)
@@ -65,7 +58,6 @@ final class PendingScrollOffsetSynchronizer {
                     } else {
                         return
                     }
-                    self.resyncAttempts[identifier] = attempts + 1
                     self.isSynchronizingPendingOffsets = true
                     defer { self.isSynchronizingPendingOffsets = false }
                     self.applySynchronization(synchronization, to: pendingScrollView)
@@ -78,7 +70,6 @@ final class PendingScrollOffsetSynchronizer {
         pendingContentOffsetCancellables.forEach { $0.cancel() }
         pendingContentOffsetCancellables.removeAll(keepingCapacity: true)
         currentSynchronization = nil
-        resyncAttempts.removeAll(keepingCapacity: true)
     }
 
     private func makeSynchronization(from activeScrollView: UIScrollView) -> PendingOffsetSync {

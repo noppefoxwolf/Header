@@ -12,6 +12,7 @@ final class ExampleMenuViewController: UITableViewController {
         case singleCollectionViewController
         case pagerPageViewController
         case tallHeaderContent
+        case tallHeaderPlainContent
         
         var title: String {
             switch self {
@@ -23,6 +24,8 @@ final class ExampleMenuViewController: UITableViewController {
                 return "Pager.PageTabBarController Sample"
             case .tallHeaderContent:
                 return "Tall Header Content Sample"
+            case .tallHeaderPlainContent:
+                return "Tall Header Plain Content Sample"
             }
         }
         
@@ -36,6 +39,17 @@ final class ExampleMenuViewController: UITableViewController {
                 return "Swipe between multiple collection pages"
             case .tallHeaderContent:
                 return "Title and subtitle content taller than the screen"
+            case .tallHeaderPlainContent:
+                return "Tall header with non-scrollable plain content"
+            }
+        }
+
+        var usesTallContent: Bool {
+            switch self {
+            case .tallHeaderContent, .tallHeaderPlainContent:
+                return true
+            default:
+                return false
             }
         }
      
@@ -50,6 +64,8 @@ final class ExampleMenuViewController: UITableViewController {
                 return PagerPageViewController(tabs: PagerPageViewController.makeDefaultTabs())
             case .tallHeaderContent:
                 return PagerPageViewController(tabs: PagerPageViewController.makeTallHeaderTabs())
+            case .tallHeaderPlainContent:
+                return PlainViewController()
             }
         }
     }
@@ -141,7 +157,7 @@ final class ExampleMenuViewController: UITableViewController {
             rootViewController: rootViewController,
             palette: palette,
             bannerImageStyle: bannerImageStyle,
-            tallContent: demo == .tallHeaderContent
+            tallContent: demo.usesTallContent
         )
         headerViewController.title = demo.title
         navigationController?.pushViewController(headerViewController, animated: true)

@@ -21,6 +21,30 @@ final class PagerPageViewController: Pager.PageTabBarController {
             headerViewController.didFinishTransition(to: scrollView)
         }
     }
+
+    override func scrollViewDidEndScrollingAnimation(_ scrollView: UIScrollView) {
+        super.scrollViewDidEndScrollingAnimation(scrollView)
+        notifySettledScrollView()
+    }
+
+    override func scrollViewDidEndDecelerating(_ scrollView: UIScrollView) {
+        super.scrollViewDidEndDecelerating(scrollView)
+        notifySettledScrollView()
+    }
+
+    override func scrollViewDidEndDragging(_ scrollView: UIScrollView, willDecelerate decelerate: Bool) {
+        super.scrollViewDidEndDragging(scrollView, willDecelerate: decelerate)
+        if !decelerate {
+            notifySettledScrollView()
+        }
+    }
+
+    private func notifySettledScrollView() {
+        guard let headerViewController else { return }
+        let scrollView = pagerState.selectedTab?.viewControllerIfLoaded?.contentScrollView(for: .top)
+            ?? contentScrollView(for: .top)
+        headerViewController.didFinishTransition(to: scrollView)
+    }
 }
 
 extension PagerPageViewController: Pager.PageTabBarControllerDelegate {

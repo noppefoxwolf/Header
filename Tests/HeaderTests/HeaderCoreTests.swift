@@ -182,28 +182,45 @@ struct HeaderCoreTests {
     }
 
     @Test
-    func didFinishTransitionWithNilRestoresPanGestureAndStopsObserving() {
+    func didFinishTransitionWithNilRestoresPanGestureAndResetsScrollState() {
         let rootVC = ScrollRootViewController()
         let headerVC = HeaderViewController(rootViewController: rootVC)
-        headerVC.loadViewIfNeeded()
+        let recorder = ScrollStateRecorder()
+        headerVC.delegate = recorder
+
+        let bannerView = UIView()
+        bannerView.heightAnchor.constraint(equalToConstant: 120).isActive = true
+        headerVC.headerView.bannerView = bannerView
+
+        let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 390, height: 844))
+        window.rootViewController = headerVC
+        window.makeKeyAndVisible()
+        headerVC.view.layoutIfNeeded()
 
         headerVC.didFinishTransition(to: rootVC.scrollView)
         #expect(rootVC.scrollView.panGestureRecognizer.view === headerVC.view)
 
+        rootVC.scrollView.contentOffset = CGPoint(x: 0, y: 400)
+        #expect(headerVC.scrollState == .pinned)
+
         headerVC.didFinishTransition(to: nil)
         #expect(rootVC.scrollView.panGestureRecognizer.view === rootVC.scrollView)
+        #expect(headerVC.scrollState == .shrinking(isContentViewOverlappingSafeArea: false))
+        #expect(recorder.states.last == .shrinking(isContentViewOverlappingSafeArea: false))
     }
 
     @Test
-    func topBarBackgroundSupportsNoneAndCustomViews() {
+    func topBarBackgroundSupportsNoneAndCustomViewsWithoutOverwritingAlpha() {
         let rootVC = UIViewController()
         let headerVC = HeaderViewController(rootViewController: rootVC)
         headerVC.topBarBackground = .none
         headerVC.loadViewIfNeeded()
 
         let customBar = UIView()
+        customBar.alpha = 0.6
         headerVC.topBarBackground = .custom(customBar)
-        #expect(customBar.superview === headerVC.view)
+        #expect(customBar.isDescendant(of: headerVC.view))
+        #expect(customBar.alpha == 0.6)
 
         headerVC.topBarBackground = .none
         #expect(customBar.superview == nil)

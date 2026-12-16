@@ -54,6 +54,7 @@ struct LayoutAttributesView<ContentView: View>: View {
 }
 
 extension HeaderViewController {
+    /// Hosts a SwiftUI view in the banner slot with safe-area padding applied automatically.
     public func setHeaderBannerView<ContentView: View>(
         _ content: ContentView
     ) {
@@ -62,6 +63,7 @@ extension HeaderViewController {
         )
     }
     
+    /// Hosts a SwiftUI view in the content slot with horizontal safe-area padding applied automatically.
     public func setHeaderContentView<ContentView: View>(
         _ content: ContentView
     ) {
@@ -70,6 +72,7 @@ extension HeaderViewController {
         )
     }
 
+    /// Hosts a SwiftUI view in the palette slot with horizontal safe-area padding applied automatically.
     public func setHeaderPaletteView<ContentView: View>(
         _ content: ContentView
     ) {

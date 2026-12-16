@@ -1,27 +1,38 @@
 internal import HeaderCore
 public import UIKit
 
+/// Receives scroll state updates from a ``HeaderViewController``.
 @MainActor
 public protocol HeaderViewControllerDelegate: AnyObject {
     func headerViewController(_ headerViewController: HeaderViewController, scrollStateDidChange state: HeaderViewController.ScrollState)
 }
 
+/// A container view controller that coordinates a stretchable ``HeaderView`` with a scrollable child view controller.
 public final class HeaderViewController: UIViewController {
+    /// The current scroll state of the header.
     public enum ScrollState: Equatable, Hashable, Sendable {
+        /// The header is stretched beyond its resting height while pulling down.
         case stretched
+        /// The header is between its resting height and its pinned height.
         case shrinking(isContentViewOverlappingSafeArea: Bool)
+        /// The header is fully collapsed to its minimum height.
         case pinned
     }
 
+    /// Configures the background view rendered behind the top safe-area region when scrolled.
     public enum TopBarBackground {
+        /// Uses the built-in blur background view sized to the top safe area.
         case automatic
+        /// Disables the top bar background view.
         case none
+        /// Uses a caller-provided view wrapped in a visibility container so its own alpha and height constraints are preserved.
         case custom(UIView)
     }
 
     let layoutAttributes = LayoutAttributes()
     var hostedHeaderControllers: [HeaderSlot: UIViewController] = [:]
 
+    /// The current scroll state of the header.
     public private(set) var scrollState: ScrollState = .shrinking(
         isContentViewOverlappingSafeArea: false
     ) {
@@ -32,6 +43,7 @@ public final class HeaderViewController: UIViewController {
         }
     }
 
+    /// Controls the top bar background appearance when header content overlaps the top safe area.
     public var topBarBackground: TopBarBackground = .automatic {
         didSet {
             if isViewLoaded {
@@ -41,8 +53,10 @@ public final class HeaderViewController: UIViewController {
     }
 
     // MARK: - UI Elements
+    /// The stretchable header view managed by this container.
     public let headerView = HeaderView()
 
+    /// The delegate notified when ``scrollState`` changes.
     public weak var delegate: HeaderViewControllerDelegate?
 
     public override var navigationItem: UINavigationItem {
@@ -82,11 +96,14 @@ public final class HeaderViewController: UIViewController {
     }
 
     // MARK: - Child View Controller
+    /// The embedded content view controller displayed beneath the header.
     public let rootViewController: UIViewController
 
-    private var installedTopBarBackgroundView: UIView?
+    private var topBarBackgroundContainerView: UIView?
     private var topBarBackgroundHeightConstraint: NSLayoutConstraint?
+    private var hasAttachedInitialScrollView = false
 
+    /// Creates a header container wrapping `rootViewController`.
     public init(rootViewController: UIViewController) {
         self.rootViewController = rootViewController
         super.init(nibName: nil, bundle: nil)
@@ -160,8 +177,10 @@ public final class HeaderViewController: UIViewController {
     public override func viewIsAppearing(_ animated: Bool) {
         super.viewIsAppearing(animated)
 
-        if activeScrollView == nil,
+        if !hasAttachedInitialScrollView,
+           activeScrollView == nil,
            let scrollView = rootViewController.contentScrollView(for: .top) {
+            hasAttachedInitialScrollView = true
             didFinishTransition(to: scrollView)
         }
     }
@@ -170,9 +189,9 @@ public final class HeaderViewController: UIViewController {
         super.viewDidLayoutSubviews()
         updateLayoutAttributesSafeAreaInsets()
         refreshHeaderLayout()
-        if let installedTopBarBackgroundView,
-           view.subviews.last !== installedTopBarBackgroundView {
-            view.bringSubviewToFront(installedTopBarBackgroundView)
+        if let topBarBackgroundContainerView,
+           view.subviews.last !== topBarBackgroundContainerView {
+            view.bringSubviewToFront(topBarBackgroundContainerView)
         }
     }
 
@@ -220,18 +239,21 @@ public final class HeaderViewController: UIViewController {
     }
 
     // MARK: - Header Child View Controllers
+    /// Embeds a child view controller in the banner slot, or clears the slot when `nil`.
     public func setHeaderBanner(_ viewController: UIViewController?) {
         replaceHeaderChildViewController(viewController, slot: .banner) { [weak self] view in
             self?.headerView.bannerView = view
         }
     }
 
+    /// Embeds a child view controller in the content slot, or clears the slot when `nil`.
     public func setHeaderContent(_ viewController: UIViewController?) {
         replaceHeaderChildViewController(viewController, slot: .content) { [weak self] view in
             self?.headerView.contentView = view
         }
     }
 
+    /// Embeds a child view controller in the palette slot, or clears the slot when `nil`.
     public func setHeaderPalette(_ viewController: UIViewController?) {
         replaceHeaderChildViewController(viewController, slot: .palette) { [weak self] view in
             self?.headerView.paletteView = view
@@ -269,21 +291,25 @@ public final class HeaderViewController: UIViewController {
     }
 
     // MARK: - Page Transition Coordination
+    /// Begins synchronizing scroll offsets for incoming pages during an interactive or animated transition.
     public func willTransition(to pendingScrollViews: [UIScrollView]) {
-        pendingScrollOffsetSynchronizer.startObservingPendingScrollOffsets(pendingScrollViews)
-        pendingScrollOffsetSynchronizer.synchronizePendingScrollOffsets(pendingScrollViews)
         var observedScrollViews = pendingScrollViews
         if let activeScrollView {
             observedScrollViews.append(activeScrollView)
         }
         additionalSafeAreaInsetsCoordinator.updateObservedScrollViews(observedScrollViews)
+        pendingScrollOffsetSynchronizer.startObservingPendingScrollOffsets(pendingScrollViews)
+        pendingScrollOffsetSynchronizer.synchronizePendingScrollOffsets(pendingScrollViews)
     }
 
+    /// Begins synchronizing scroll offsets for a single incoming page.
     public func willTransition(to pendingScrollView: UIScrollView) {
         willTransition(to: [pendingScrollView])
     }
 
+    /// Completes a page transition and activates `scrollView`, or resets the header when `nil` (for non-scrollable pages).
     public func didFinishTransition(to scrollView: UIScrollView?) {
+        hasAttachedInitialScrollView = true
         guard let scrollView else {
             clearActiveScrollView()
             return
@@ -293,6 +319,7 @@ public final class HeaderViewController: UIViewController {
         additionalSafeAreaInsetsCoordinator.updateObservedScrollViews([scrollView])
     }
 
+    /// Cancels an in-flight page transition and restores observation to the previously active scroll view.
     public func didCancelTransition() {
         pendingScrollOffsetSynchronizer.stopObservingPendingScrollOffsets()
         if let activeScrollView {
@@ -302,12 +329,13 @@ public final class HeaderViewController: UIViewController {
         }
     }
 
-    public func clearActiveScrollView() {
+    private func clearActiveScrollView() {
         pendingScrollOffsetSynchronizer.stopObservingPendingScrollOffsets()
         activeScrollViewCoordinator.stopObserving()
         scrollViewPanGestureRelay.restorePanGestureProxy()
         additionalSafeAreaInsetsCoordinator.updateObservedScrollViews([])
         applyInitialHeaderLayout()
+        scrollState = .shrinking(isContentViewOverlappingSafeArea: false)
     }
 
     // MARK: - Setup
@@ -333,31 +361,49 @@ public final class HeaderViewController: UIViewController {
     }
 
     private func installTopBarBackgroundView() {
-        installedTopBarBackgroundView?.removeFromSuperview()
-        installedTopBarBackgroundView = nil
+        topBarBackgroundContainerView?.subviews.forEach { $0.removeFromSuperview() }
+        topBarBackgroundContainerView?.removeFromSuperview()
+        topBarBackgroundContainerView = nil
         topBarBackgroundHeightConstraint = nil
 
         let backgroundView: UIView?
+        let heightPriority: UILayoutPriority
         switch topBarBackground {
         case .automatic:
             backgroundView = ToolbarBackgroundView()
+            heightPriority = .required
         case .none:
             backgroundView = nil
+            heightPriority = .required
         case .custom(let customView):
             backgroundView = customView
+            heightPriority = .defaultLow
         }
 
         guard let backgroundView else { return }
-        let heightConstraint = backgroundView.heightAnchor.constraint(equalToConstant: view.safeAreaInsets.top)
+        let containerView = UIView()
+        containerView.backgroundColor = .clear
+        containerView.isUserInteractionEnabled = false
+        containerView.translatesAutoresizingMaskIntoConstraints = false
+
         backgroundView.translatesAutoresizingMaskIntoConstraints = false
-        view.addSubview(backgroundView)
+        containerView.addSubview(backgroundView)
+
+        let heightConstraint = containerView.heightAnchor.constraint(equalToConstant: view.safeAreaInsets.top)
+        heightConstraint.priority = heightPriority
+
+        view.addSubview(containerView)
         NSLayoutConstraint.activate([
-            backgroundView.topAnchor.constraint(equalTo: view.topAnchor),
-            backgroundView.leadingAnchor.constraint(equalTo: view.leadingAnchor),
-            backgroundView.trailingAnchor.constraint(equalTo: view.trailingAnchor),
+            containerView.topAnchor.constraint(equalTo: view.topAnchor),
+            containerView.leadingAnchor.constraint(equalTo: view.leadingAnchor),
+            containerView.trailingAnchor.constraint(equalTo: view.trailingAnchor),
             heightConstraint,
+            backgroundView.topAnchor.constraint(equalTo: containerView.topAnchor),
+            backgroundView.leadingAnchor.constraint(equalTo: containerView.leadingAnchor),
+            backgroundView.trailingAnchor.constraint(equalTo: containerView.trailingAnchor),
+            backgroundView.bottomAnchor.constraint(equalTo: containerView.bottomAnchor),
         ])
-        installedTopBarBackgroundView = backgroundView
+        topBarBackgroundContainerView = containerView
         topBarBackgroundHeightConstraint = heightConstraint
         setTopBarBackgroundHidden(!shouldShowTopBarBackground(for: scrollState), animated: false)
     }
@@ -422,9 +468,9 @@ public final class HeaderViewController: UIViewController {
     }
 
     private func setTopBarBackgroundHidden(_ hidden: Bool, animated: Bool) {
-        guard let installedTopBarBackgroundView else { return }
+        guard let topBarBackgroundContainerView else { return }
         func action() {
-            installedTopBarBackgroundView.alpha = hidden ? 0 : 1
+            topBarBackgroundContainerView.alpha = hidden ? 0 : 1
         }
 
         if animated {

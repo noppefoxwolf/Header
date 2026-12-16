@@ -410,13 +410,27 @@ public final class HeaderViewController: UIViewController {
             return
         }
         let wasFallback = scrollSource.isFallback
+        let fallbackSync: PendingOffsetSync? = wasFallback
+            ? PendingOffsetSync(
+                currentOffsetY: Double(fallbackScrollCoordinator.scrollView.contentOffset.y),
+                minimumHeaderHeight: Double(minimumHeaderHeight),
+                safeAreaTop: Double(view.safeAreaInsets.top)
+            )
+            : nil
         scrollSource = .external(scrollView)
         updateNonScrollableContentTransform()
-        activeScrollViewCoordinator.startObserving(scrollView)
         additionalSafeAreaInsetsCoordinator.updateObservedScrollViews([scrollView])
         if wasFallback, scrollView.window != nil {
             rootViewController.view.layoutIfNeeded()
         }
+        if let fallbackSync,
+           let targetOffsetY = fallbackSync.targetOffsetY(forPendingOffsetY: Double(scrollView.contentOffset.y)),
+           targetOffsetY.isFinite,
+           scrollView.contentOffset.x.isFinite,
+           abs(scrollView.contentOffset.y - CGFloat(targetOffsetY)) > 0.5 {
+            scrollView.contentOffset = CGPoint(x: scrollView.contentOffset.x, y: CGFloat(targetOffsetY))
+        }
+        activeScrollViewCoordinator.startObserving(scrollView)
         applyHeaderLayout(for: scrollView)
     }
 

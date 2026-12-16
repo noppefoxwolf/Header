@@ -72,14 +72,12 @@ public struct HeaderLayout: Equatable, Hashable, Sendable {
     public static func calculate(
         contentOffsetY: Double,
         adjustedContentInsetTop: Double,
-        inset: Double,
         minimumHeaderHeight: Double,
         headerHeight: Double,
         safeAreaTop: Double,
         contentViewTopOffset: Double
     ) -> HeaderLayout {
-        let headerBaseHeight = headerHeight + safeAreaTop + inset
-        let headerEffectiveHeight = max(headerBaseHeight, safeAreaTop + minimumHeaderHeight)
+        let headerEffectiveHeight = max(headerHeight, safeAreaTop + minimumHeaderHeight)
         let adjustedTopOffset = contentOffsetY + adjustedContentInsetTop
         let maxHeaderShift = max(0, headerEffectiveHeight - (safeAreaTop + minimumHeaderHeight))
         let state = ScrollState(
@@ -115,13 +113,11 @@ public struct HeaderLayout: Equatable, Hashable, Sendable {
     }
 
     public static func initial(
-        inset: Double,
         minimumHeaderHeight: Double,
         headerHeight: Double,
         safeAreaTop: Double
     ) -> (topConstant: Double, bottomConstant: Double) {
-        let headerBaseHeight = headerHeight + safeAreaTop + inset
-        let headerEffectiveHeight = max(headerBaseHeight, safeAreaTop + minimumHeaderHeight)
+        let headerEffectiveHeight = max(headerHeight, safeAreaTop + minimumHeaderHeight)
         return (topConstant: 0, bottomConstant: headerEffectiveHeight)
     }
 }
@@ -133,13 +129,11 @@ public struct FallbackScrollMetrics: Equatable, Hashable, Sendable {
 
     public static func calculate(
         viewportHeight: Double,
-        inset: Double,
         minimumHeaderHeight: Double,
         headerHeight: Double,
         safeAreaTop: Double
     ) -> FallbackScrollMetrics {
-        let headerBaseHeight = headerHeight + safeAreaTop + inset
-        let headerEffectiveHeight = max(headerBaseHeight, safeAreaTop + minimumHeaderHeight)
+        let headerEffectiveHeight = max(headerHeight, safeAreaTop + minimumHeaderHeight)
         let maxHeaderShift = max(0, headerEffectiveHeight - (safeAreaTop + minimumHeaderHeight))
         let contentHeight = max(0, viewportHeight - (safeAreaTop + minimumHeaderHeight))
         return FallbackScrollMetrics(
@@ -165,18 +159,32 @@ public struct FallbackScrollMetrics: Equatable, Hashable, Sendable {
         }
         return targetAdjustedTopOffset - contentInsetTop
     }
+}
 
-    public static func nonScrollableTopAdditionalSafeAreaInset(
-        minimumHeaderHeight: Double
-    ) -> Double {
-        max(0, minimumHeaderHeight)
+/// Computes how non-scrollable content beneath the header absorbs the visible header height:
+/// first via additional top safe-area inset up to the usable viewport height, and then via vertical translation for any overflow.
+public struct NonScrollableLayout: Equatable, Hashable, Sendable {
+    public let safeAreaExtraTop: Double
+    public let overflowTranslationY: Double
+
+    public static func calculate(
+        headerBottomConstant: Double,
+        viewportHeight: Double,
+        minimumHeaderHeight: Double,
+        safeAreaTop: Double,
+        safeAreaBottom: Double
+    ) -> NonScrollableLayout {
+        let desiredExtraTop = max(0, headerBottomConstant - safeAreaTop - minimumHeaderHeight)
+        let maxUsableTop = max(0, viewportHeight - safeAreaTop - safeAreaBottom - minimumHeaderHeight)
+        let safeAreaExtraTop = min(desiredExtraTop, maxUsableTop)
+        let overflowTranslationY = max(0, desiredExtraTop - safeAreaExtraTop)
+        return NonScrollableLayout(
+            safeAreaExtraTop: safeAreaExtraTop,
+            overflowTranslationY: overflowTranslationY
+        )
     }
 
-    public static func nonScrollableContentTranslationY(
-        headerBottomConstant: Double,
-        minimumHeaderHeight: Double,
-        safeAreaTop: Double
-    ) -> Double {
-        headerBottomConstant - (safeAreaTop + minimumHeaderHeight)
+    public func rootTopAdditionalSafeAreaInset(minimumHeaderHeight: Double) -> Double {
+        max(0, minimumHeaderHeight) + safeAreaExtraTop
     }
 }

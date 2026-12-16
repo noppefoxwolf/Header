@@ -38,7 +38,7 @@ struct HeaderViewControllerTests {
         let rootVC = UIViewController()
         let coordinator = AdditionalSafeAreaInsetsCoordinator(
             rootViewController: rootVC,
-            inset: { -59 },
+            safeAreaTop: { 59 },
             headerViewHeight: { 44 },
             minimumHeaderHeight: { 44 },
             availableHeight: { 600 }
@@ -50,7 +50,7 @@ struct HeaderViewControllerTests {
         let emptyRootVC = UIViewController()
         let emptyCoordinator = AdditionalSafeAreaInsetsCoordinator(
             rootViewController: emptyRootVC,
-            inset: { -59 },
+            safeAreaTop: { 59 },
             headerViewHeight: { 0 },
             minimumHeaderHeight: { 0 },
             availableHeight: { 600 }
@@ -72,7 +72,7 @@ struct HeaderViewControllerTests {
 
         let coordinator = AdditionalSafeAreaInsetsCoordinator(
             rootViewController: rootVC,
-            inset: { 0 },
+            safeAreaTop: { 0 },
             headerViewHeight: { 100 },
             minimumHeaderHeight: { 44 },
             availableHeight: { 600 }

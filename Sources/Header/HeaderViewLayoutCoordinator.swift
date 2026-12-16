@@ -15,13 +15,11 @@ final class HeaderViewLayoutCoordinator {
     }
 
     func applyInitialLayout(
-        inset: CGFloat,
         minimumHeaderHeight: CGFloat,
         headerHeight: CGFloat,
         safeAreaTop: CGFloat
     ) {
         let initial = HeaderLayout.initial(
-            inset: Double(inset),
             minimumHeaderHeight: Double(minimumHeaderHeight),
             headerHeight: Double(headerHeight),
             safeAreaTop: Double(safeAreaTop)
@@ -35,7 +33,6 @@ final class HeaderViewLayoutCoordinator {
     @discardableResult
     func applyLayout(
         for scrollView: UIScrollView,
-        inset: CGFloat,
         minimumHeaderHeight: CGFloat,
         headerHeight: CGFloat,
         safeAreaTop: CGFloat,
@@ -44,7 +41,6 @@ final class HeaderViewLayoutCoordinator {
         let layout = HeaderLayout.calculate(
             contentOffsetY: Double(scrollView.contentOffset.y),
             adjustedContentInsetTop: Double(scrollView.adjustedContentInset.top),
-            inset: Double(inset),
             minimumHeaderHeight: Double(minimumHeaderHeight),
             headerHeight: Double(headerHeight),
             safeAreaTop: Double(safeAreaTop),

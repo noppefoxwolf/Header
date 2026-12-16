@@ -2,6 +2,8 @@ import Combine
 internal import HeaderCore
 import UIKit
 
+/// Coordinates `rootViewController.additionalSafeAreaInsets.top` alongside per-scroll-view top/bottom `contentInset`
+/// compensation and resting-offset preservation.
 @MainActor
 final class AdditionalSafeAreaInsetsCoordinator {
     private struct ObservedScrollView {
@@ -14,7 +16,7 @@ final class AdditionalSafeAreaInsetsCoordinator {
 
     private var observedScrollViews: [ObjectIdentifier: ObservedScrollView] = [:]
     private weak var rootViewController: UIViewController?
-    private let inset: () -> CGFloat
+    private let safeAreaTop: () -> CGFloat
     private let headerViewHeight: () -> CGFloat
     private let minimumHeaderHeight: () -> CGFloat
     private let availableHeight: () -> CGFloat
@@ -22,14 +24,14 @@ final class AdditionalSafeAreaInsetsCoordinator {
 
     init(
         rootViewController: UIViewController,
-        inset: @escaping () -> CGFloat,
+        safeAreaTop: @escaping () -> CGFloat,
         headerViewHeight: @escaping () -> CGFloat,
         minimumHeaderHeight: @escaping () -> CGFloat,
         availableHeight: @escaping () -> CGFloat,
         topInsetOverride: @escaping () -> CGFloat? = { nil }
     ) {
         self.rootViewController = rootViewController
-        self.inset = inset
+        self.safeAreaTop = safeAreaTop
         self.headerViewHeight = headerViewHeight
         self.minimumHeaderHeight = minimumHeaderHeight
         self.availableHeight = availableHeight
@@ -133,7 +135,7 @@ final class AdditionalSafeAreaInsetsCoordinator {
         let fullTopInset = CGFloat(
             InsetCalculation.topAdditionalSafeAreaInset(
                 headerHeight: Double(headerViewHeight()),
-                inset: Double(inset()),
+                safeAreaTop: Double(safeAreaTop()),
                 minimumHeaderHeight: Double(minimumHeaderHeight())
             )
         )

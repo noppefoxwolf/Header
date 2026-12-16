@@ -269,5 +269,8 @@ struct HeaderCoreLogicTests {
         // Stretched by 40pt (adjustedTopOffset = -40) is preserved during active interaction, clamped to 0 otherwise.
         #expect(metrics.preservedOffsetY(previousOffsetY: -340, previousInsetTop: 300, isUserInteracting: true) == -340)
         #expect(metrics.preservedOffsetY(previousOffsetY: -340, previousInsetTop: 300, isUserInteracting: false) == -300)
+        // Bottom over-scroll past maxHeaderShift (207 -> offset -93) is also preserved during active interaction, clamped otherwise.
+        #expect(metrics.preservedOffsetY(previousOffsetY: -50, previousInsetTop: 300, isUserInteracting: true) == -50)
+        #expect(metrics.preservedOffsetY(previousOffsetY: -50, previousInsetTop: 300, isUserInteracting: false) == -93)
     }
 }

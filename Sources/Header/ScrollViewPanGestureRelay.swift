@@ -22,6 +22,12 @@ final class ScrollViewPanGestureRelay {
         originalScrollView = scrollView
     }
 
+    func cleanupOrphanedPanGestureIfNeeded() {
+        if panGestureProxy != nil, originalScrollView == nil {
+            restorePanGestureProxy()
+        }
+    }
+
     func restorePanGestureProxy() {
         guard let panGestureProxy else { return }
         if let originalScrollView {

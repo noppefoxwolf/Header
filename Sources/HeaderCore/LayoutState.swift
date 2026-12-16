@@ -158,7 +158,7 @@ public struct FallbackScrollMetrics: Equatable, Hashable, Sendable {
             : 0
         let targetAdjustedTopOffset: Double
         if isUserInteracting {
-            targetAdjustedTopOffset = min(previousAdjustedTopOffset, maxHeaderShift)
+            targetAdjustedTopOffset = previousAdjustedTopOffset
         } else {
             targetAdjustedTopOffset = min(max(0, previousAdjustedTopOffset), maxHeaderShift)
         }

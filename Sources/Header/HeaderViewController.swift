@@ -440,7 +440,7 @@ public final class HeaderViewController: UIViewController {
         updateNonScrollableContentTransform()
         additionalSafeAreaInsetsCoordinator.updateObservedScrollViews([scrollView])
         if wasFallback, scrollView.window != nil {
-            rootViewController.view.layoutIfNeeded()
+            view.layoutIfNeeded()
         }
         if let fallbackSync,
            let targetOffsetY = fallbackSync.targetOffsetY(forPendingOffsetY: Double(scrollView.contentOffset.y)),

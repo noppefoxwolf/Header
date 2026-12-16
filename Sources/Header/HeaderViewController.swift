@@ -40,7 +40,7 @@ public final class HeaderViewController: UIViewController {
         /// Uses a caller-provided view wrapped in a visibility container so its own alpha and height constraints are preserved.
         case custom(UIView)
 
-        public static func == (lhs: TopBarBackground, rhs: TopBarBackground) -> Bool {
+        nonisolated public static func == (lhs: TopBarBackground, rhs: TopBarBackground) -> Bool {
             switch (lhs, rhs) {
             case (.automatic, .automatic), (.none, .none):
                 return true

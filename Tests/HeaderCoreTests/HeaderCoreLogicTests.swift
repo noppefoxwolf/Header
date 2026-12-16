@@ -240,9 +240,11 @@ struct HeaderCoreLogicTests {
         // Previously scrolled past the new maxHeaderShift -> clamps to pinned offset (-93).
         #expect(updated.preservedOffsetY(previousOffsetY: -93, previousInsetTop: 1400, isUserInteracting: false) == -93)
 
-        // Non-scrollable top additional safe area tracks the header bottom edge without going negative.
-        #expect(FallbackScrollMetrics.nonScrollableTopAdditionalSafeAreaInset(headerBottomConstant: 1400, safeAreaTop: 59) == 1341)
-        #expect(FallbackScrollMetrics.nonScrollableTopAdditionalSafeAreaInset(headerBottomConstant: 93, safeAreaTop: 59) == 34)
-        #expect(FallbackScrollMetrics.nonScrollableTopAdditionalSafeAreaInset(headerBottomConstant: 40, safeAreaTop: 59) == 0)
+        // Non-scrollable content keeps a fixed top additional safe area (minimumHeaderHeight) and translates with the header bottom edge.
+        #expect(FallbackScrollMetrics.nonScrollableTopAdditionalSafeAreaInset(minimumHeaderHeight: 34) == 34)
+        #expect(FallbackScrollMetrics.nonScrollableTopAdditionalSafeAreaInset(minimumHeaderHeight: -10) == 0)
+        #expect(FallbackScrollMetrics.nonScrollableContentTranslationY(headerBottomConstant: 1400, minimumHeaderHeight: 34, safeAreaTop: 59) == 1307)
+        #expect(FallbackScrollMetrics.nonScrollableContentTranslationY(headerBottomConstant: 500, minimumHeaderHeight: 34, safeAreaTop: 59) == 407)
+        #expect(FallbackScrollMetrics.nonScrollableContentTranslationY(headerBottomConstant: 93, minimumHeaderHeight: 34, safeAreaTop: 59) == 0)
     }
 }

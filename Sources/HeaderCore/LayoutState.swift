@@ -157,9 +157,16 @@ public struct FallbackScrollMetrics: Equatable, Hashable, Sendable {
     }
 
     public static func nonScrollableTopAdditionalSafeAreaInset(
+        minimumHeaderHeight: Double
+    ) -> Double {
+        max(0, minimumHeaderHeight)
+    }
+
+    public static func nonScrollableContentTranslationY(
         headerBottomConstant: Double,
+        minimumHeaderHeight: Double,
         safeAreaTop: Double
     ) -> Double {
-        max(0, headerBottomConstant - safeAreaTop)
+        headerBottomConstant - (safeAreaTop + minimumHeaderHeight)
     }
 }

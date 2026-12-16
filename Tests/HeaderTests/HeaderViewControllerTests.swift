@@ -430,8 +430,13 @@ struct HeaderViewControllerTests {
         headerVC.view.layoutIfNeeded()
 
         headerVC.didFinishTransition(to: nil)
-        #expect(abs(rootVC.additionalSafeAreaInsets.top - 40) <= 1.0)
-        #expect(abs(rootVC.view.transform.ty - 200) <= 1.0)
+        // Normal header (< viewport) keeps the same top additionalSafeAreaInset as scrollable tabs and stays at identity when expanded.
+        #expect(abs(rootVC.additionalSafeAreaInsets.top - 240) <= 1.0)
+        #expect(rootVC.view.transform.isIdentity)
+
+        let fallbackScrollView = headerVC.view.subviews.compactMap { $0 as? UIScrollView }.first
+        fallbackScrollView?.contentOffset = CGPoint(x: 0, y: -40)
+        #expect(abs(rootVC.view.transform.ty - (-200)) <= 1.0)
 
         headerVC.didFinishTransition(to: rootVC.scrollView)
         #expect(rootVC.view.transform.isIdentity)
@@ -497,7 +502,7 @@ struct HeaderViewControllerTests {
         let headerVC = HeaderViewController(rootViewController: rootVC)
 
         let bannerView = UIView()
-        bannerView.heightAnchor.constraint(equalToConstant: 200).isActive = true
+        bannerView.heightAnchor.constraint(equalToConstant: 1000).isActive = true
         let paletteView = UIView()
         paletteView.heightAnchor.constraint(equalToConstant: 40).isActive = true
         headerVC.headerView.bannerView = bannerView
@@ -510,7 +515,7 @@ struct HeaderViewControllerTests {
         headerVC.view.layoutIfNeeded()
 
         let initialTy = rootVC.view.transform.ty
-        #expect(abs(initialTy - 200) <= 1.0)
+        #expect(abs(initialTy - 1000) <= 1.0)
 
         let incomingScrollView = UIScrollView()
         headerVC.willTransition(to: [incomingScrollView])

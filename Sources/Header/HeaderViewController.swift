@@ -203,11 +203,7 @@ public final class HeaderViewController: UIViewController {
                   self.scrollSource.isFallback else {
                 return nil
             }
-            return CGFloat(
-                FallbackScrollMetrics.nonScrollableTopAdditionalSafeAreaInset(
-                    minimumHeaderHeight: Double(self.minimumHeaderHeight)
-                )
-            )
+            return self.fallbackTopAdditionalSafeAreaInset
         }
     )
     private lazy var activeScrollViewCoordinator = ActiveScrollViewCoordinator(
@@ -592,6 +588,19 @@ public final class HeaderViewController: UIViewController {
         scrollState = ScrollState(from: state)
     }
 
+    private var fallbackTopAdditionalSafeAreaInset: CGFloat {
+        CGFloat(
+            FallbackScrollMetrics.nonScrollableTopAdditionalSafeAreaInset(
+                headerHeight: Double(headerViewHeight),
+                inset: Double(topInset),
+                minimumHeaderHeight: Double(minimumHeaderHeight),
+                safeAreaTop: Double(view.safeAreaInsets.top),
+                viewportHeight: Double(view.bounds.height),
+                safeAreaBottom: Double(view.safeAreaInsets.bottom)
+            )
+        )
+    }
+
     private func updateNonScrollableContentTransform() {
         guard isViewLoaded else { return }
         let targetTranslationY: CGFloat
@@ -599,7 +608,7 @@ public final class HeaderViewController: UIViewController {
             targetTranslationY = CGFloat(
                 FallbackScrollMetrics.nonScrollableContentTranslationY(
                     headerBottomConstant: Double(headerBottomConstraint.constant),
-                    minimumHeaderHeight: Double(minimumHeaderHeight),
+                    topAdditionalSafeAreaInset: Double(fallbackTopAdditionalSafeAreaInset),
                     safeAreaTop: Double(view.safeAreaInsets.top)
                 )
             )

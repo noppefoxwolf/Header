@@ -624,4 +624,46 @@ struct HeaderViewControllerTests {
         headerView.isStretched = false
         #expect(abs(headerView.headerViewHeight(for: 320) - 280) <= 1.0)
     }
+
+    @Test
+    func willTransitionAlignsPendingScrollableAndNonScrollablePagesWhenCollapsed() {
+        let rootVC = ScrollRootViewController()
+        let headerVC = HeaderViewController(rootViewController: rootVC)
+
+        let bannerView = UIView()
+        bannerView.heightAnchor.constraint(equalToConstant: 200).isActive = true
+        let paletteView = UIView()
+        paletteView.heightAnchor.constraint(equalToConstant: 40).isActive = true
+        headerVC.headerView.bannerView = bannerView
+        headerVC.headerView.paletteView = paletteView
+
+        let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 390, height: 844))
+        window.rootViewController = headerVC
+        window.makeKeyAndVisible()
+        headerVC.viewIsAppearing(false)
+        headerVC.view.layoutIfNeeded()
+
+        // Collapse header to pinned on scrollable page (shift = -200).
+        rootVC.scrollView.contentOffset = CGPoint(x: 0, y: -40)
+        #expect(headerVC.scrollState == .pinned)
+
+        // Swiping from scrollable -> non-scrollable aligns the incoming plain VC upward by -200.
+        let plainVC = UIViewController()
+        headerVC.willTransition(to: [plainVC])
+        #expect(abs(plainVC.view.transform.ty - (-200)) <= 1.0)
+
+        // Finishing on non-scrollable transfers the -200 transform to rootVC and resets plainVC.
+        headerVC.didFinishTransition(to: plainVC)
+        #expect(plainVC.view.transform.isIdentity)
+        #expect(abs(rootVC.view.transform.ty - (-200)) <= 1.0)
+
+        // Swiping from collapsed non-scrollable -> scrollable cancels rootVC's -200 transform on the incoming scrollable VC (+200).
+        let incomingScrollVC = ScrollRootViewController()
+        headerVC.willTransition(to: [incomingScrollVC])
+        #expect(abs(incomingScrollVC.view.transform.ty - 200) <= 1.0)
+
+        // Canceling or finishing restores identity cleanly.
+        headerVC.didCancelTransition()
+        #expect(incomingScrollVC.view.transform.isIdentity)
+    }
 }

@@ -14,6 +14,7 @@ private struct Item: Hashable {
     let imageName: String?
 }
 
+@MainActor
 private struct PostRow: View {
     private static let relativeDateFormatter = RelativeDateTimeFormatter()
 

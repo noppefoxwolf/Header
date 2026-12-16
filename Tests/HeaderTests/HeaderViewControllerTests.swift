@@ -31,7 +31,7 @@ private final class ScrollRootViewController: UIViewController {
 
 @Suite
 @MainActor
-struct HeaderCoreTests {
+struct HeaderViewControllerTests {
 
     @Test
     func additionalSafeAreaInsetsTopClampsToMinimumHeaderHeight() {
@@ -179,6 +179,12 @@ struct HeaderCoreTests {
 
         headerVC.headerView.bannerView = UIView()
         #expect(headerVC.children.isEmpty)
+
+        headerVC.setHeaderBannerView(Text("Second"))
+        #expect(headerVC.children.count == 1)
+        headerVC.setHeaderBannerView(nil)
+        #expect(headerVC.children.isEmpty)
+        #expect(headerVC.headerView.bannerView == nil)
     }
 
     @Test

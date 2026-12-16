@@ -652,10 +652,12 @@ struct HeaderViewControllerTests {
         headerVC.willTransition(to: [plainVC])
         #expect(abs(plainVC.view.transform.ty - (-200)) <= 1.0)
 
-        // Finishing on non-scrollable transfers the -200 transform to rootVC and resets plainVC.
+        // Finishing on non-scrollable transfers the -200 transform to rootVC, extends its bottom to avoid clipping, and resets plainVC.
         headerVC.didFinishTransition(to: plainVC)
+        headerVC.view.layoutIfNeeded()
         #expect(plainVC.view.transform.isIdentity)
         #expect(abs(rootVC.view.transform.ty - (-200)) <= 1.0)
+        #expect(abs(rootVC.view.frame.maxY - headerVC.view.bounds.maxY) <= 1.0)
 
         // Swiping from collapsed non-scrollable -> scrollable cancels rootVC's -200 transform on the incoming scrollable VC (+200).
         let incomingScrollVC = ScrollRootViewController()

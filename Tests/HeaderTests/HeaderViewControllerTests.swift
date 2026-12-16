@@ -61,10 +61,14 @@ struct HeaderViewControllerTests {
     }
 
     @Test
-    func additionalSafeAreaInsetsBottomCompensatesShortContent() {
+    func shortContentBottomCompensationAppliesPerScrollViewWithoutMutatingRootSafeArea() {
         let rootVC = UIViewController()
-        let scrollView = UIScrollView()
-        scrollView.contentSize = CGSize(width: 390, height: 200)
+        let shortScrollView = UIScrollView()
+        shortScrollView.contentInset.bottom = 20
+        shortScrollView.contentSize = CGSize(width: 390, height: 200)
+
+        let tallScrollView = UIScrollView()
+        tallScrollView.contentSize = CGSize(width: 390, height: 800)
 
         let coordinator = AdditionalSafeAreaInsetsCoordinator(
             rootViewController: rootVC,
@@ -74,10 +78,19 @@ struct HeaderViewControllerTests {
             availableHeight: { 600 }
         )
 
-        coordinator.updateObservedScrollViews([scrollView])
-        #expect(rootVC.additionalSafeAreaInsets.bottom == 400)
+        coordinator.updateObservedScrollViews([shortScrollView, tallScrollView])
+        #expect(rootVC.additionalSafeAreaInsets.bottom == 0)
+        #expect(shortScrollView.contentInset.bottom == 420)
+        #expect(tallScrollView.contentInset.bottom == 0)
 
-        scrollView.contentSize = CGSize(width: 390, height: 800)
+        shortScrollView.contentSize = CGSize(width: 390, height: 800)
+        #expect(shortScrollView.contentInset.bottom == 20)
+
+        shortScrollView.contentSize = CGSize(width: 390, height: 200)
+        #expect(shortScrollView.contentInset.bottom == 420)
+
+        coordinator.updateObservedScrollViews([tallScrollView])
+        #expect(shortScrollView.contentInset.bottom == 20)
         #expect(rootVC.additionalSafeAreaInsets.bottom == 0)
     }
 

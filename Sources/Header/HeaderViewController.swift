@@ -341,10 +341,17 @@ public final class HeaderViewController: UIViewController {
         slot: HeaderSlot,
         assignView: (UIView?) -> Void
     ) {
+        if let viewController, hostedHeaderControllers[slot] === viewController {
+            assignView(viewController.view)
+            return
+        }
         detachHeaderHostingController(for: slot)
         guard let viewController else {
             assignView(nil)
             return
+        }
+        if let existingSlot = hostedHeaderControllers.first(where: { $0.value === viewController })?.key {
+            detachHeaderHostingController(for: existingSlot)
         }
         addChild(viewController)
         hostedHeaderControllers[slot] = viewController

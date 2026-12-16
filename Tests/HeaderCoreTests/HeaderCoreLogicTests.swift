@@ -20,7 +20,8 @@ struct HeaderCoreLogicTests {
             safeAreaTop: 59,
             contentViewTopOffset: 0
         )
-        #expect(scrolled == .shrinking(isContentViewOverlappingSafeArea: true))
+        #expect(scrolled == .pinned)
+        #expect(scrolled.isContentViewOverlappingSafeArea == true)
 
         let stretched = ScrollState(
             adjustedTopOffset: -20,

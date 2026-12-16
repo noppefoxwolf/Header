@@ -142,15 +142,9 @@ public final class HeaderViewController: UIViewController {
     /// The embedded content view controller displayed beneath the header.
     public let rootViewController: UIViewController
 
-    private struct WeakViewControllerBox {
-        weak var value: UIViewController?
-    }
-
     private var topBarBackgroundContainerView: UIView?
     private var topBarBackgroundHeightConstraint: NSLayoutConstraint?
-    private var rootViewControllerBottomConstraint: NSLayoutConstraint?
     private var scrollSource: ScrollSource = .unattached
-    private var pendingTransformedViewControllers: [WeakViewControllerBox] = []
 
     /// Creates a header container wrapping `rootViewController`.
     public init(rootViewController: UIViewController) {
@@ -209,7 +203,11 @@ public final class HeaderViewController: UIViewController {
                   self.scrollSource.isFallback else {
                 return nil
             }
-            return self.fallbackTopAdditionalSafeAreaInset
+            return CGFloat(
+                FallbackScrollMetrics.nonScrollableTopAdditionalSafeAreaInset(
+                    minimumHeaderHeight: Double(self.minimumHeaderHeight)
+                )
+            )
         }
     )
     private lazy var activeScrollViewCoordinator = ActiveScrollViewCoordinator(
@@ -396,32 +394,15 @@ public final class HeaderViewController: UIViewController {
 
     /// Begins synchronizing scroll offsets for incoming page view controllers by loading their views and resolving `contentScrollView(for: .top)`.
     public func willTransition(to pendingViewControllers: [UIViewController]) {
-        clearPendingTransitionTransforms()
-        var scrollViews: [UIScrollView] = []
-        let rootTransformY = isViewLoaded ? rootViewController.view.transform.ty : 0
-        let nonScrollableTranslationY = currentNonScrollableContentTranslationY
-
-        for viewController in pendingViewControllers {
+        let scrollViews = pendingViewControllers.compactMap { viewController -> UIScrollView? in
             viewController.loadViewIfNeeded()
-            if let scrollView = viewController.contentScrollView(for: .top) {
-                scrollViews.append(scrollView)
-                if scrollSource.isFallback,
-                   viewController !== rootViewController,
-                   abs(rootTransformY) > 0.5 {
-                    applyPendingTransitionTransform(y: -rootTransformY, to: viewController)
-                }
-            } else if !scrollSource.isFallback,
-                      viewController !== rootViewController,
-                      abs(nonScrollableTranslationY) > 0.5 {
-                applyPendingTransitionTransform(y: nonScrollableTranslationY, to: viewController)
-            }
+            return viewController.contentScrollView(for: .top)
         }
         willTransition(to: scrollViews)
     }
 
     /// Completes a page transition and activates `scrollView`, or switches to fallback header scrolling while preserving the current header position when `nil` (for non-scrollable pages).
     public func didFinishTransition(to scrollView: UIScrollView?) {
-        clearPendingTransitionTransforms()
         pendingScrollOffsetSynchronizer.stopObservingPendingScrollOffsets()
         guard let scrollView else {
             let offsetBehavior: FallbackScrollCoordinator.OffsetBehavior = activeScrollView.map { .match($0) } ?? .reset
@@ -440,7 +421,7 @@ public final class HeaderViewController: UIViewController {
         updateNonScrollableContentTransform()
         additionalSafeAreaInsetsCoordinator.updateObservedScrollViews([scrollView])
         if wasFallback, scrollView.window != nil {
-            view.layoutIfNeeded()
+            rootViewController.view.layoutIfNeeded()
         }
         if let fallbackSync,
            let targetOffsetY = fallbackSync.targetOffsetY(forPendingOffsetY: Double(scrollView.contentOffset.y)),
@@ -461,27 +442,10 @@ public final class HeaderViewController: UIViewController {
 
     /// Cancels an in-flight page transition and restores observation to the previously active scroll view.
     public func didCancelTransition() {
-        clearPendingTransitionTransforms()
         pendingScrollOffsetSynchronizer.stopObservingPendingScrollOffsets()
         additionalSafeAreaInsetsCoordinator.updateObservedScrollViews(
             scrollSource.externalScrollView.map { [$0] } ?? []
         )
-    }
-
-    private func applyPendingTransitionTransform(y: CGFloat, to viewController: UIViewController) {
-        guard let targetView = viewController.viewIfLoaded else { return }
-        targetView.transform = CGAffineTransform(translationX: 0, y: y)
-        pendingTransformedViewControllers.append(WeakViewControllerBox(value: viewController))
-    }
-
-    private func clearPendingTransitionTransforms() {
-        guard !pendingTransformedViewControllers.isEmpty else { return }
-        for box in pendingTransformedViewControllers {
-            if let targetView = box.value?.viewIfLoaded, !targetView.transform.isIdentity {
-                targetView.transform = .identity
-            }
-        }
-        pendingTransformedViewControllers.removeAll(keepingCapacity: true)
     }
 
     private func activateFallbackScrollView(
@@ -582,11 +546,9 @@ public final class HeaderViewController: UIViewController {
         view.addSubview(rootViewController.view)
         rootViewController.view.translatesAutoresizingMaskIntoConstraints = false
         rootViewController.didMove(toParent: self)
-        let bottomConstraint = rootViewController.view.bottomAnchor.constraint(equalTo: view.bottomAnchor)
-        rootViewControllerBottomConstraint = bottomConstraint
         NSLayoutConstraint.activate([
             rootViewController.view.topAnchor.constraint(equalTo: view.topAnchor),
-            bottomConstraint,
+            view.bottomAnchor.constraint(equalTo: rootViewController.view.bottomAnchor),
             rootViewController.view.leadingAnchor.constraint(equalTo: view.leadingAnchor),
             view.trailingAnchor.constraint(equalTo: rootViewController.view.trailingAnchor)
         ])
@@ -630,37 +592,19 @@ public final class HeaderViewController: UIViewController {
         scrollState = ScrollState(from: state)
     }
 
-    private var fallbackTopAdditionalSafeAreaInset: CGFloat {
-        CGFloat(
-            FallbackScrollMetrics.nonScrollableTopAdditionalSafeAreaInset(
-                headerHeight: Double(headerViewHeight),
-                inset: Double(topInset),
-                minimumHeaderHeight: Double(minimumHeaderHeight),
-                safeAreaTop: Double(view.safeAreaInsets.top),
-                viewportHeight: Double(view.bounds.height),
-                safeAreaBottom: Double(view.safeAreaInsets.bottom)
-            )
-        )
-    }
-
-    private var currentNonScrollableContentTranslationY: CGFloat {
-        guard isViewLoaded else { return 0 }
-        return CGFloat(
-            FallbackScrollMetrics.nonScrollableContentTranslationY(
-                headerBottomConstant: Double(headerBottomConstraint.constant),
-                topAdditionalSafeAreaInset: Double(fallbackTopAdditionalSafeAreaInset),
-                safeAreaTop: Double(view.safeAreaInsets.top)
-            )
-        )
-    }
-
     private func updateNonScrollableContentTransform() {
         guard isViewLoaded else { return }
-        let targetTranslationY: CGFloat = scrollSource.isFallback ? currentNonScrollableContentTranslationY : 0
-        let extraBottomHeight = max(0, -targetTranslationY)
-        if let rootViewControllerBottomConstraint,
-           abs(rootViewControllerBottomConstraint.constant - extraBottomHeight) > 0.5 {
-            rootViewControllerBottomConstraint.constant = extraBottomHeight
+        let targetTranslationY: CGFloat
+        if scrollSource.isFallback {
+            targetTranslationY = CGFloat(
+                FallbackScrollMetrics.nonScrollableContentTranslationY(
+                    headerBottomConstant: Double(headerBottomConstraint.constant),
+                    minimumHeaderHeight: Double(minimumHeaderHeight),
+                    safeAreaTop: Double(view.safeAreaInsets.top)
+                )
+            )
+        } else {
+            targetTranslationY = 0
         }
         if abs(rootViewController.view.transform.ty - targetTranslationY) > 0.5 ||
            (targetTranslationY == 0 && !rootViewController.view.transform.isIdentity) {

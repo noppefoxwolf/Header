@@ -381,9 +381,42 @@ struct HeaderCoreTests {
         #expect(fallbackScrollView?.panGestureRecognizer.view === headerVC.view)
         #expect(headerVC.scrollState == .shrinking(isContentViewOverlappingSafeArea: false))
 
-        // Scrolling the fallback scroll view collapses the tall header to pinned and reveals rootVC's safe area.
+        // Non-scrollable root keeps a fixed top additionalSafeAreaInset (palette height) and translates below the tall header.
+        #expect(abs(rootVC.additionalSafeAreaInsets.top - 40) <= 1.0)
+        #expect(abs(rootVC.view.transform.ty - 1200) <= 1.0)
+
+        // Scrolling the fallback scroll view collapses the tall header to pinned and slides rootVC to identity without resizing its safe area.
         fallbackScrollView?.contentOffset = CGPoint(x: 0, y: -40)
         #expect(headerVC.scrollState == .pinned)
         #expect(abs(rootVC.additionalSafeAreaInsets.top - 40) <= 1.0)
+        #expect(rootVC.view.transform.isIdentity)
+    }
+
+    @Test
+    func headerViewControllerRestoresTransformAndInsetsWhenReturningFromNilToScrollView() {
+        let rootVC = ScrollRootViewController()
+        let headerVC = HeaderViewController(rootViewController: rootVC)
+
+        let bannerView = UIView()
+        bannerView.heightAnchor.constraint(equalToConstant: 200).isActive = true
+        let paletteView = UIView()
+        paletteView.heightAnchor.constraint(equalToConstant: 40).isActive = true
+        headerVC.headerView.bannerView = bannerView
+        headerVC.headerView.paletteView = paletteView
+
+        let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 390, height: 844))
+        window.rootViewController = headerVC
+        window.makeKeyAndVisible()
+        headerVC.viewIsAppearing(false)
+        headerVC.view.layoutIfNeeded()
+
+        headerVC.didFinishTransition(to: nil)
+        #expect(abs(rootVC.additionalSafeAreaInsets.top - 40) <= 1.0)
+        #expect(abs(rootVC.view.transform.ty - 200) <= 1.0)
+
+        headerVC.didFinishTransition(to: rootVC.scrollView)
+        #expect(rootVC.view.transform.isIdentity)
+        #expect(rootVC.scrollView.panGestureRecognizer.view === headerVC.view)
+        #expect(abs(rootVC.additionalSafeAreaInsets.top - 240) <= 1.0)
     }
 }

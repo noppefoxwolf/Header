@@ -182,7 +182,7 @@ struct HeaderCoreTests {
     }
 
     @Test
-    func didFinishTransitionWithNilRestoresPanGestureAndResetsScrollState() {
+    func didFinishTransitionWithNilRestoresPanGestureAndPreservesScrollState() {
         let rootVC = ScrollRootViewController()
         let headerVC = HeaderViewController(rootViewController: rootVC)
         let recorder = ScrollStateRecorder()
@@ -205,8 +205,13 @@ struct HeaderCoreTests {
 
         headerVC.didFinishTransition(to: nil)
         #expect(rootVC.scrollView.panGestureRecognizer.view === rootVC.scrollView)
+        #expect(headerVC.scrollState == .pinned)
+        #expect(recorder.states.last == .pinned)
+
+        let fallbackScrollView = headerVC.view.subviews.compactMap { $0 as? UIScrollView }.first
+        #expect(fallbackScrollView?.panGestureRecognizer.view === headerVC.view)
+        fallbackScrollView?.contentOffset = CGPoint(x: 0, y: -120)
         #expect(headerVC.scrollState == .shrinking(isContentViewOverlappingSafeArea: false))
-        #expect(recorder.states.last == .shrinking(isContentViewOverlappingSafeArea: false))
     }
 
     @Test

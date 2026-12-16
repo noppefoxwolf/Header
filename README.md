@@ -50,7 +50,7 @@ let navigationController = UINavigationController(rootViewController: headerView
 ```
 
 ### Page Containers (UIPageViewController)
-When changing pages, notify the header so it can sync scroll offsets. Passing `nil` to `didFinishTransition(to:)` clears the active scroll view for non-scrollable pages.
+When changing pages, notify the header so it can sync scroll offsets. Passing `nil` to `didFinishTransition(to:)` switches to fallback header scrolling for non-scrollable pages while preserving the current header position.
 ```swift
 final class PagesViewController: UIPageViewController, UIPageViewControllerDelegate {
     override func viewDidLoad() {

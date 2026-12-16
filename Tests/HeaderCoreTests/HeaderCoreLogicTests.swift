@@ -241,12 +241,32 @@ struct HeaderCoreLogicTests {
         // Previously scrolled past the new maxHeaderShift -> clamps to pinned offset (-93).
         #expect(updated.preservedOffsetY(previousOffsetY: -93, previousInsetTop: 1400, isUserInteracting: false) == -93)
 
-        // Non-scrollable content keeps a fixed top additional safe area (minimumHeaderHeight) and translates with the header bottom edge.
-        #expect(FallbackScrollMetrics.nonScrollableTopAdditionalSafeAreaInset(minimumHeaderHeight: 34) == 34)
-        #expect(FallbackScrollMetrics.nonScrollableTopAdditionalSafeAreaInset(minimumHeaderHeight: -10) == 0)
-        #expect(FallbackScrollMetrics.nonScrollableContentTranslationY(headerBottomConstant: 1400, minimumHeaderHeight: 34, safeAreaTop: 59) == 1307)
-        #expect(FallbackScrollMetrics.nonScrollableContentTranslationY(headerBottomConstant: 500, minimumHeaderHeight: 34, safeAreaTop: 59) == 407)
-        #expect(FallbackScrollMetrics.nonScrollableContentTranslationY(headerBottomConstant: 93, minimumHeaderHeight: 34, safeAreaTop: 59) == 0)
+        // Tall header exceeding the viewport keeps top additional safe area at minimumHeaderHeight and translates downward.
+        let tallTopInset = FallbackScrollMetrics.nonScrollableTopAdditionalSafeAreaInset(
+            headerHeight: 1400,
+            inset: -59,
+            minimumHeaderHeight: 34,
+            safeAreaTop: 59,
+            viewportHeight: 844,
+            safeAreaBottom: 34
+        )
+        #expect(tallTopInset == 34)
+        #expect(FallbackScrollMetrics.nonScrollableContentTranslationY(headerBottomConstant: 1400, topAdditionalSafeAreaInset: tallTopInset, safeAreaTop: 59) == 1307)
+        #expect(FallbackScrollMetrics.nonScrollableContentTranslationY(headerBottomConstant: 500, topAdditionalSafeAreaInset: tallTopInset, safeAreaTop: 59) == 407)
+        #expect(FallbackScrollMetrics.nonScrollableContentTranslationY(headerBottomConstant: 93, topAdditionalSafeAreaInset: tallTopInset, safeAreaTop: 59) == 0)
+
+        // Normal header fitting within the viewport keeps the same top additional safe area as scrollable tabs (avoiding safe-area jumps on mixed-tab transitions).
+        let normalTopInset = FallbackScrollMetrics.nonScrollableTopAdditionalSafeAreaInset(
+            headerHeight: 364,
+            inset: -59,
+            minimumHeaderHeight: 34,
+            safeAreaTop: 59,
+            viewportHeight: 844,
+            safeAreaBottom: 34
+        )
+        #expect(normalTopInset == 305)
+        #expect(FallbackScrollMetrics.nonScrollableContentTranslationY(headerBottomConstant: 364, topAdditionalSafeAreaInset: normalTopInset, safeAreaTop: 59) == 0)
+        #expect(FallbackScrollMetrics.nonScrollableContentTranslationY(headerBottomConstant: 93, topAdditionalSafeAreaInset: normalTopInset, safeAreaTop: 59) == -271)
     }
 
     @Test

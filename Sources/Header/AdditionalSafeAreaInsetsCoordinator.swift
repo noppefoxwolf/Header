@@ -1,5 +1,5 @@
 import Combine
-import HeaderCore
+internal import HeaderCore
 import UIKit
 
 @MainActor
@@ -53,13 +53,13 @@ final class AdditionalSafeAreaInsetsCoordinator {
             }
         }
 
+        recalculateBottomInset()
         applyInsets()
-        applyMaxInset()
     }
 
     func refresh() {
+        recalculateBottomInset()
         applyInsets()
-        applyMaxInset()
     }
 
     private func startObserving(_ scrollView: UIScrollView) {
@@ -69,22 +69,25 @@ final class AdditionalSafeAreaInsetsCoordinator {
             .dropFirst()
             .removeDuplicates()
             .sink { [weak self, weak scrollView] contentSize in
-                guard let self = self, scrollView != nil else { return }
+                guard let self, scrollView != nil else { return }
                 self.contentHeights[id] = contentSize.height
-                self.applyMaxInset()
+                if self.recalculateBottomInset() {
+                    self.applyInsets()
+                }
             }
     }
 
-    private func applyMaxInset() {
+    @discardableResult
+    private func recalculateBottomInset() -> Bool {
         let maxInset = CGFloat(
             InsetCalculation.bottomAdditionalSafeAreaInset(
                 availableHeight: Double(availableHeight()),
                 contentHeights: contentHeights.values.map(Double.init)
             )
         )
-        guard maxInset != currentBottomInsetValue else { return }
+        guard maxInset != currentBottomInsetValue else { return false }
         currentBottomInsetValue = maxInset
-        applyInsets()
+        return true
     }
 
     private func applyInsets() {

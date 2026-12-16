@@ -6,10 +6,11 @@ A stretch header container for UIKit. The header expands and contracts with scro
 
 ## Features
 - The header expands when the user pulls down.
-- `HeaderView` stacks `bannerView`, `contentView`, and `paletteView` for flexible layouts.
-- Supports SwiftUI views directly via `setHeaderBannerView`, `setHeaderContentView`, and `setHeaderPaletteView`.
+- `HeaderView` stacks optional `bannerView`, `contentView`, and `paletteView` slots (`nil` clears a slot).
+- Supports SwiftUI views (`setHeaderBannerView`, `setHeaderContentView`, `setHeaderPaletteView`) and child `UIViewController`s (`setHeaderBanner`, `setHeaderContent`, `setHeaderPalette`).
+- Configurable `topBarBackground` (`.automatic`, `.none`, `.custom(UIView)`).
 - Optional hit-area extension (`headerView.extendsContentViewHitArea`) for UIKit controls overlapping outside an unclipped `contentView` (`clipsToBounds == false`).
-- Syncs scroll positions when switching pages (via `willMove` / `didMove` / `didCancelMove` and `clearActiveScrollView()`).
+- Syncs scroll positions when switching pages via `HeaderViewController.willTransition(to:)`, `didFinishTransition(to:)`, and `didCancelTransition()`.
 - Exposes scroll state changes via `HeaderViewControllerDelegate`.
 
 ## Requirements
@@ -24,8 +25,8 @@ In Xcode, use “Add Packages” to add this repository, then select the `Header
    - `UICollectionViewController` / `UITableViewController` already implement this.
    - For custom controllers, override `contentScrollView(for:)` to return your scroll view.
 2. Create `HeaderViewController(rootViewController:)`.
-3. Configure the header via `headerView.bannerView`, `headerView.contentView`, and `headerView.paletteView` (or the SwiftUI helpers below).
-4. If you switch pages, notify the header using `scrollView.willMove(to:)` and `scrollView.didMove(to:)`.
+3. Configure the header via `headerView.bannerView`, `headerView.contentView`, and `headerView.paletteView`, or via `HeaderViewController`'s SwiftUI / child view controller helpers.
+4. If you switch pages, notify `HeaderViewController` via `willTransition(to:)`, `didFinishTransition(to:)`, and `didCancelTransition()`.
 
 ### Minimal Example (single scroll view)
 ```swift
@@ -49,7 +50,7 @@ let navigationController = UINavigationController(rootViewController: headerView
 ```
 
 ### Page Containers (UIPageViewController)
-When changing pages, notify the header so it can sync scroll offsets.
+When changing pages, notify the header so it can sync scroll offsets. Passing `nil` to `didFinishTransition(to:)` clears the active scroll view for non-scrollable pages.
 ```swift
 final class PagesViewController: UIPageViewController, UIPageViewControllerDelegate {
     override func viewDidLoad() {
@@ -58,22 +59,20 @@ final class PagesViewController: UIPageViewController, UIPageViewControllerDeleg
     }
 
     func pageViewController(_ pageViewController: UIPageViewController, willTransitionTo pendingViewControllers: [UIViewController]) {
-        guard let headerViewController,
-              let scrollView = pendingViewControllers.compactMap({ $0.contentScrollView(for: .top) }).first else {
-            return
+        guard let headerViewController else { return }
+        let scrollViews = pendingViewControllers.compactMap { $0.contentScrollView(for: .top) }
+        if !scrollViews.isEmpty {
+            headerViewController.willTransition(to: scrollViews)
         }
-        scrollView.willMove(to: headerViewController)
     }
 
     func pageViewController(_ pageViewController: UIPageViewController, didFinishAnimating finished: Bool, previousViewControllers: [UIViewController], transitionCompleted completed: Bool) {
         guard let headerViewController else { return }
         guard completed else {
-            viewControllers?.first?.contentScrollView(for: .top)?.didCancelMove(to: headerViewController)
+            headerViewController.didCancelTransition()
             return
         }
-        if let scrollView = viewControllers?.first?.contentScrollView(for: .top) {
-            scrollView.didMove(to: headerViewController)
-        }
+        headerViewController.didFinishTransition(to: viewControllers?.first?.contentScrollView(for: .top))
     }
 }
 ```

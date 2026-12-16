@@ -3,12 +3,7 @@
 
 import PackageDescription
 
-var products: [Product] = [
-    .library(
-        name: "HeaderCore",
-        targets: ["HeaderCore"]
-    ),
-]
+var products: [Product] = []
 
 var targets: [Target] = [
     .target(
@@ -21,12 +16,11 @@ var targets: [Target] = [
 ]
 
 #if !os(Linux)
-products.insert(
+products.append(
     .library(
         name: "Header",
         targets: ["Header"]
-    ),
-    at: 0
+    )
 )
 targets.append(contentsOf: [
     .target(

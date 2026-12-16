@@ -23,7 +23,7 @@ extension PagerPageViewController: Pager.PageTabBarControllerDelegate {
             return viewController.contentScrollView(for: .top)
         }
         if !scrollViews.isEmpty {
-            scrollViews.willMove(to: headerViewController)
+            headerViewController.willTransition(to: scrollViews)
         }
     }
 
@@ -32,11 +32,8 @@ extension PagerPageViewController: Pager.PageTabBarControllerDelegate {
         didFinishTransitionTo selectedTab: PageTab?
     ) {
         guard let headerViewController else { return }
-        if let scrollView = selectedTab?.viewController.contentScrollView(for: .top) ?? contentScrollView(for: .top) {
-            scrollView.didMove(to: headerViewController)
-        } else {
-            headerViewController.clearActiveScrollView()
-        }
+        let scrollView = selectedTab?.viewController.contentScrollView(for: .top) ?? contentScrollView(for: .top)
+        headerViewController.didFinishTransition(to: scrollView)
     }
 }
 

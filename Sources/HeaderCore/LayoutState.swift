@@ -1,6 +1,6 @@
 public enum ScrollState: Equatable, Hashable, Sendable {
-    case stretched(adjustedTopOffset: Double)
-    case shrinking(adjustedTopOffset: Double, isContentViewOverlappingSafeArea: Bool)
+    case stretched
+    case shrinking(isContentViewOverlappingSafeArea: Bool)
     case pinned
 
     public init(
@@ -10,20 +10,14 @@ public enum ScrollState: Equatable, Hashable, Sendable {
         contentViewTopOffset: Double
     ) {
         if adjustedTopOffset < 0 {
-            self = .stretched(adjustedTopOffset: adjustedTopOffset)
+            self = .stretched
         } else if maxHeaderShift <= 0 {
-            self = .shrinking(
-                adjustedTopOffset: adjustedTopOffset,
-                isContentViewOverlappingSafeArea: adjustedTopOffset > 0
-            )
+            self = .shrinking(isContentViewOverlappingSafeArea: adjustedTopOffset > 0)
         } else if adjustedTopOffset >= maxHeaderShift {
             self = .pinned
         } else {
             let isOverlapping = adjustedTopOffset >= (contentViewTopOffset - safeAreaTop)
-            self = .shrinking(
-                adjustedTopOffset: adjustedTopOffset,
-                isContentViewOverlappingSafeArea: isOverlapping
-            )
+            self = .shrinking(isContentViewOverlappingSafeArea: isOverlapping)
         }
     }
 }
@@ -59,6 +53,7 @@ public struct LayoutMetrics: Equatable, Hashable, Sendable {
 
 public struct HeaderLayout: Equatable, Hashable, Sendable {
     public let state: ScrollState
+    public let adjustedTopOffset: Double
     public let headerEffectiveHeight: Double
     public let maxHeaderShift: Double
     public let topConstant: Double
@@ -87,11 +82,11 @@ public struct HeaderLayout: Equatable, Hashable, Sendable {
         let topConstant: Double
         let bottomConstant: Double
         switch state {
-        case .stretched(let offset):
+        case .stretched:
             topConstant = 0
-            bottomConstant = headerEffectiveHeight - offset
-        case .shrinking(let offset, _):
-            let headerShift = min(offset, maxHeaderShift)
+            bottomConstant = headerEffectiveHeight - adjustedTopOffset
+        case .shrinking:
+            let headerShift = min(adjustedTopOffset, maxHeaderShift)
             topConstant = -headerShift
             bottomConstant = topConstant + headerEffectiveHeight
         case .pinned:
@@ -101,6 +96,7 @@ public struct HeaderLayout: Equatable, Hashable, Sendable {
 
         return HeaderLayout(
             state: state,
+            adjustedTopOffset: adjustedTopOffset,
             headerEffectiveHeight: headerEffectiveHeight,
             maxHeaderShift: maxHeaderShift,
             topConstant: topConstant,

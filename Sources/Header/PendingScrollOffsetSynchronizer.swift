@@ -11,15 +11,18 @@ final class PendingScrollOffsetSynchronizer {
     private let activeScrollView: () -> UIScrollView?
     private let minimumHeaderHeight: () -> CGFloat
     private let safeAreaTop: () -> CGFloat
+    private let fallbackTransformY: () -> CGFloat
 
     init(
         activeScrollView: @escaping () -> UIScrollView?,
         minimumHeaderHeight: @escaping () -> CGFloat,
-        safeAreaTop: @escaping () -> CGFloat
+        safeAreaTop: @escaping () -> CGFloat,
+        fallbackTransformY: @escaping () -> CGFloat = { 0 }
     ) {
         self.activeScrollView = activeScrollView
         self.minimumHeaderHeight = minimumHeaderHeight
         self.safeAreaTop = safeAreaTop
+        self.fallbackTransformY = fallbackTransformY
     }
 
     @MainActor deinit {
@@ -73,7 +76,11 @@ final class PendingScrollOffsetSynchronizer {
     }
 
     private func makeSynchronization(from activeScrollView: UIScrollView) -> PendingOffsetSync {
-        PendingOffsetSync(
+        let transformY = fallbackTransformY()
+        if transformY > 0.5 {
+            return .matchCurrent(offsetY: -Double(minimumHeaderHeight() + safeAreaTop()))
+        }
+        return PendingOffsetSync(
             currentOffsetY: Double(activeScrollView.contentOffset.y),
             minimumHeaderHeight: Double(minimumHeaderHeight()),
             safeAreaTop: Double(safeAreaTop())

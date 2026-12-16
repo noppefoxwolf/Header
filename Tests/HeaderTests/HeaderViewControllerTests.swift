@@ -244,7 +244,7 @@ struct HeaderViewControllerTests {
         customBar.alpha = 0.6
         headerVC.topBarBackground = .custom(customBar)
         #expect(customBar.isDescendant(of: headerVC.view))
-        #expect(customBar.alpha == 0.6)
+        #expect(abs(customBar.alpha - 0.6) < 0.001)
 
         headerVC.topBarBackground = .none
         #expect(customBar.superview == nil)
@@ -333,7 +333,7 @@ struct HeaderViewControllerTests {
     @Test
     func headerViewControllerDeallocatesSafelyWithoutPendingSynchronizerAccess() {
         weak var weakHeaderVC: HeaderViewController?
-        do {
+        autoreleasepool {
             let rootVC = UIViewController()
             let headerVC = HeaderViewController(rootViewController: rootVC)
             weakHeaderVC = headerVC
@@ -400,9 +400,13 @@ struct HeaderViewControllerTests {
         #expect(fallbackScrollView?.panGestureRecognizer.view === headerVC.view)
         #expect(headerVC.scrollState == .shrinking(isContentViewOverlappingSafeArea: false))
 
-        // Non-scrollable root keeps a fixed top additionalSafeAreaInset (palette height) and translates below the tall header.
-        #expect(abs(rootVC.additionalSafeAreaInsets.top - 40) <= 1.0)
-        #expect(abs(rootVC.view.transform.ty - 1200) <= 1.0)
+        let safeAreaTop = headerVC.view.safeAreaInsets.top
+        let safeAreaBottom = headerVC.view.safeAreaInsets.bottom
+        let expectedMaxSafeAreaTop = headerVC.view.bounds.height - safeAreaTop - safeAreaBottom
+        let expectedOverflowTy = 1240 - safeAreaTop - expectedMaxSafeAreaTop
+        // Non-scrollable root injects safe area up to the visible height and translates only the overflow below the tall header.
+        #expect(abs(rootVC.additionalSafeAreaInsets.top - expectedMaxSafeAreaTop) <= 1.0)
+        #expect(abs(rootVC.view.transform.ty - expectedOverflowTy) <= 1.0)
 
         // Scrolling the fallback scroll view collapses the tall header to pinned and slides rootVC to identity without resizing its safe area.
         fallbackScrollView?.contentOffset = CGPoint(x: 0, y: -40)
@@ -429,14 +433,17 @@ struct HeaderViewControllerTests {
         headerVC.viewIsAppearing(false)
         headerVC.view.layoutIfNeeded()
 
+        let safeAreaTop = headerVC.view.safeAreaInsets.top
         headerVC.didFinishTransition(to: nil)
-        #expect(abs(rootVC.additionalSafeAreaInsets.top - 40) <= 1.0)
-        #expect(abs(rootVC.view.transform.ty - 200) <= 1.0)
+        #expect(abs(rootVC.additionalSafeAreaInsets.top - (240 - safeAreaTop)) <= 1.0)
+        #expect(rootVC.view.transform.isIdentity)
 
         headerVC.didFinishTransition(to: rootVC.scrollView)
+        headerVC.view.layoutIfNeeded()
         #expect(rootVC.view.transform.isIdentity)
         #expect(rootVC.scrollView.panGestureRecognizer.view === headerVC.view)
-        #expect(abs(rootVC.additionalSafeAreaInsets.top - 240) <= 1.0)
+        #expect(abs(rootVC.additionalSafeAreaInsets.top - 40) <= 1.0)
+        #expect(abs(rootVC.scrollView.adjustedContentInset.top - 240) <= 1.0)
     }
 
     @Test
@@ -509,8 +516,10 @@ struct HeaderViewControllerTests {
         headerVC.viewIsAppearing(false)
         headerVC.view.layoutIfNeeded()
 
+        let safeAreaTop = headerVC.view.safeAreaInsets.top
         let initialTy = rootVC.view.transform.ty
-        #expect(abs(initialTy - 200) <= 1.0)
+        #expect(rootVC.view.transform.isIdentity)
+        #expect(abs(rootVC.additionalSafeAreaInsets.top - (240 - safeAreaTop)) <= 1.0)
 
         let incomingScrollView = UIScrollView()
         headerVC.willTransition(to: [incomingScrollView])
@@ -518,6 +527,134 @@ struct HeaderViewControllerTests {
 
         headerVC.didCancelTransition()
         #expect(abs(rootVC.view.transform.ty - initialTy) <= 1.0)
+    }
+
+    @Test
+    func fallbackWillTransitionAlignsIncomingScrollViewContentWithHeaderBottom() throws {
+        let rootVC = UIViewController()
+        let headerVC = HeaderViewController(rootViewController: rootVC)
+
+        let bannerView = UIView()
+        bannerView.heightAnchor.constraint(equalToConstant: 200).isActive = true
+        let paletteView = UIView()
+        paletteView.heightAnchor.constraint(equalToConstant: 40).isActive = true
+        headerVC.headerView.bannerView = bannerView
+        headerVC.headerView.paletteView = paletteView
+
+        let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 390, height: 844))
+        window.rootViewController = headerVC
+        window.makeKeyAndVisible()
+        headerVC.viewIsAppearing(false)
+        headerVC.view.layoutIfNeeded()
+
+        let fallbackScrollView = try #require(
+            headerVC.view.subviews.compactMap { $0 as? UIScrollView }.first
+        )
+        // Scroll slightly (shrinking state, not yet pinned)
+        fallbackScrollView.contentOffset.y += 60
+        headerVC.view.layoutIfNeeded()
+
+        let incomingScrollView = UIScrollView(frame: rootVC.view.bounds)
+        incomingScrollView.contentSize = CGSize(width: 390, height: 2000)
+        rootVC.view.addSubview(incomingScrollView)
+        rootVC.view.layoutIfNeeded()
+
+        let headerBottomBefore = headerVC.headerView.frame.maxY
+        headerVC.willTransition(to: [incomingScrollView])
+        headerVC.view.layoutIfNeeded()
+
+        // During transition, cell at y=0 in incomingScrollView must align with header bottom (no double transform + offset shift).
+        let cellMinYDuringTransition = rootVC.view.transform.ty - incomingScrollView.contentOffset.y
+        #expect(abs(cellMinYDuringTransition - headerBottomBefore) <= 1.0)
+
+        headerVC.didFinishTransition(to: incomingScrollView)
+        headerVC.view.layoutIfNeeded()
+
+        let cellMinYAfterTransition = rootVC.view.transform.ty - incomingScrollView.contentOffset.y
+        #expect(abs(cellMinYAfterTransition - headerVC.headerView.frame.maxY) <= 1.0)
+    }
+
+    @Test
+    func externalToNonScrollableWillTransitionDoesNotShrinkPlainContentSafeArea() {
+        let rootVC = ScrollRootViewController()
+        let headerVC = HeaderViewController(rootViewController: rootVC)
+
+        let bannerView = UIView()
+        bannerView.heightAnchor.constraint(equalToConstant: 200).isActive = true
+        let contentView = UIView()
+        contentView.heightAnchor.constraint(equalToConstant: 160).isActive = true
+        let paletteView = UIView()
+        paletteView.heightAnchor.constraint(equalToConstant: 40).isActive = true
+        headerVC.headerView.bannerView = bannerView
+        headerVC.headerView.contentView = contentView
+        headerVC.headerView.paletteView = paletteView
+
+        let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 390, height: 844))
+        window.rootViewController = headerVC
+        window.makeKeyAndVisible()
+        headerVC.viewIsAppearing(false)
+        headerVC.view.layoutIfNeeded()
+
+        // Scroll slightly while on scrollable tab
+        rootVC.scrollView.contentOffset.y += 60
+        headerVC.view.layoutIfNeeded()
+
+        // Incoming non-scrollable page embedded inside rootVC (like PlainViewController in Pager)
+        let plainVC = UIViewController()
+        rootVC.addChild(plainVC)
+        plainVC.view.frame = rootVC.view.bounds
+        rootVC.view.addSubview(plainVC.view)
+        plainVC.didMove(toParent: rootVC)
+        rootVC.view.layoutIfNeeded()
+
+        headerVC.willTransition(to: [plainVC])
+        headerVC.view.layoutIfNeeded()
+
+        // During transition, plainVC receives safe area matching the current header bottom (including palette height),
+        // without mutating rootVC's base palette additionalSafeAreaInsets.top.
+        let expectedTopDuringTransition = headerVC.headerView.frame.maxY
+        #expect(abs(plainVC.view.safeAreaInsets.top - expectedTopDuringTransition) <= 1.0)
+        #expect(abs(rootVC.additionalSafeAreaInsets.top - 40) <= 1.0)
+
+        headerVC.didFinishTransition(to: plainVC)
+        headerVC.view.layoutIfNeeded()
+        #expect(abs(plainVC.view.safeAreaInsets.top - headerVC.headerView.frame.maxY) <= 1.0)
+        #expect(abs(rootVC.additionalSafeAreaInsets.top - 40) <= 1.0)
+    }
+
+    @Test
+    func headerWithoutPalettePinsAtTopSafeAreaAndHandlesNonScrollableTransition() {
+        let rootVC = ScrollRootViewController()
+        let headerVC = HeaderViewController(rootViewController: rootVC)
+
+        let bannerView = UIView()
+        bannerView.heightAnchor.constraint(equalToConstant: 180).isActive = true
+        let contentView = UIView()
+        contentView.heightAnchor.constraint(equalToConstant: 120).isActive = true
+        headerVC.headerView.bannerView = bannerView
+        headerVC.headerView.contentView = contentView
+        headerVC.headerView.paletteView = nil
+
+        let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 390, height: 844))
+        window.rootViewController = headerVC
+        window.makeKeyAndVisible()
+        headerVC.viewIsAppearing(false)
+        headerVC.view.layoutIfNeeded()
+
+        #expect(rootVC.additionalSafeAreaInsets.top == 0)
+
+        // Scroll to pinned: header bottom must align with top safe area.
+        rootVC.scrollView.contentOffset = CGPoint(x: 0, y: 400)
+        headerVC.view.layoutIfNeeded()
+        #expect(headerVC.scrollState == .pinned)
+        #expect(abs(headerVC.headerView.frame.maxY - headerVC.view.safeAreaInsets.top) <= 1.0)
+
+        // Transition to non-scrollable page while pinned preserves pinned bottom and zero additional top inset.
+        headerVC.didFinishTransition(to: nil)
+        headerVC.view.layoutIfNeeded()
+        #expect(headerVC.scrollState == .pinned)
+        #expect(abs(rootVC.additionalSafeAreaInsets.top) <= 1.0)
+        #expect(rootVC.view.transform.isIdentity)
     }
 
     @Test

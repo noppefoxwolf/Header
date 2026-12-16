@@ -51,4 +51,25 @@ struct HeaderSafeAreaTests {
         #expect(headerVC.layoutAttributes.safeAreaPadding.leading == baseInsets.right + 80)
         #expect(headerVC.layoutAttributes.safeAreaPadding.trailing == baseInsets.left + 20)
     }
+
+    @Test
+    func modalSheetOffsetEliminatesTopSafeAreaPadding() {
+        let rootVC = UIViewController()
+        let headerVC = HeaderViewController(rootViewController: rootVC)
+
+        let containerVC = UIViewController()
+        let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 390, height: 844))
+        window.rootViewController = containerVC
+        window.makeKeyAndVisible()
+
+        // Embed headerVC shifted down inside the window (simulating a pageSheet / formSheet modal).
+        containerVC.addChild(headerVC)
+        headerVC.view.frame = CGRect(x: 0, y: 80, width: 390, height: 764)
+        containerVC.view.addSubview(headerVC.view)
+        headerVC.didMove(toParent: containerVC)
+        headerVC.view.setNeedsLayout()
+        headerVC.view.layoutIfNeeded()
+
+        #expect(headerVC.layoutAttributes.safeAreaPadding.top == 0)
+    }
 }

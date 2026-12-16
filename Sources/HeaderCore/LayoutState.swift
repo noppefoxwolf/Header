@@ -18,14 +18,15 @@ public enum ScrollState: Equatable, Hashable, Sendable {
         safeAreaTop: Double,
         contentViewTopOffset: Double
     ) {
-        if adjustedTopOffset < 0 {
+        if adjustedTopOffset < -0.001 {
             self = .stretched
         } else if maxHeaderShift <= 0 {
-            self = adjustedTopOffset > 0 ? .pinned : .shrinking(isContentViewOverlappingSafeArea: false)
+            self = adjustedTopOffset > 0.001 ? .pinned : .shrinking(isContentViewOverlappingSafeArea: false)
         } else if adjustedTopOffset >= maxHeaderShift {
             self = .pinned
         } else {
-            let isOverlapping = adjustedTopOffset >= (contentViewTopOffset - safeAreaTop)
+            let clampedOffset = max(0, adjustedTopOffset)
+            let isOverlapping = clampedOffset >= (contentViewTopOffset - safeAreaTop)
             self = .shrinking(isContentViewOverlappingSafeArea: isOverlapping)
         }
     }

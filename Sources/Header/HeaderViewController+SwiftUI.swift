@@ -128,9 +128,10 @@ extension HeaderViewController {
 
     private func makeHostingController<ContentView: View>(
         _ content: ContentView,
-        ignoreSafeAreaPadding: Edge.Set
+        ignoreSafeAreaPadding: Edge.Set,
+        tracksDynamicHeight: Bool = true
     ) -> UIHostingController<some View> {
-        let hostingController = UIHostingController(
+        let hostingController = HeaderHostingController(
             rootView: LayoutAttributesView(
                 rootView: content,
                 ignoreSafeAreaPadding: ignoreSafeAreaPadding
@@ -139,6 +140,21 @@ extension HeaderViewController {
         hostingController.safeAreaRegions = []
         hostingController.sizingOptions = .intrinsicContentSize
         hostingController.view.backgroundColor = .clear
+        if tracksDynamicHeight {
+            hostingController.onViewDidLayoutSubviews = { [weak self] in
+                guard let self, !self.headerView.isStretched else { return }
+                self.headerView.setNeedsLayout()
+            }
+        }
         return hostingController
+    }
+}
+
+private final class HeaderHostingController<Content: View>: UIHostingController<Content> {
+    var onViewDidLayoutSubviews: (() -> Void)?
+
+    override func viewDidLayoutSubviews() {
+        super.viewDidLayoutSubviews()
+        onViewDidLayoutSubviews?()
     }
 }

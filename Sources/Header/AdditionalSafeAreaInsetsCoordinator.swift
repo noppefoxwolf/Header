@@ -6,8 +6,10 @@ import UIKit
 final class AdditionalSafeAreaInsetsCoordinator {
     private struct ObservedScrollView {
         weak var scrollView: UIScrollView?
-        var cancellable: AnyCancellable
+        var cancellables: Set<AnyCancellable>
+        var appliedTopInset: CGFloat
         var appliedBottomInset: CGFloat
+        var lastAdjustedTopInset: CGFloat
     }
 
     private var observedScrollViews: [ObjectIdentifier: ObservedScrollView] = [:]
@@ -41,6 +43,8 @@ final class AdditionalSafeAreaInsetsCoordinator {
     }
 
     func updateObservedScrollViews(_ scrollViews: [UIScrollView]) {
+        applyTopInset()
+
         let identifiers = Set(scrollViews.map { ObjectIdentifier($0) })
         let removedIds = observedScrollViews.keys.filter { !identifiers.contains($0) }
         for id in removedIds {
@@ -52,46 +56,107 @@ final class AdditionalSafeAreaInsetsCoordinator {
             if observedScrollViews[id] == nil {
                 startObserving(scrollView)
             }
+            updateTopInset(for: scrollView, id: id)
             updateBottomInset(for: scrollView, id: id)
         }
-
-        applyTopInset()
     }
 
     func refresh() {
+        applyTopInset()
         for (id, entry) in observedScrollViews {
             guard let scrollView = entry.scrollView else {
                 removeObservedScrollView(for: id)
                 continue
             }
+            handleAdjustedContentInsetChange(for: scrollView, id: id)
+            updateTopInset(for: scrollView, id: id)
             updateBottomInset(for: scrollView, id: id)
         }
-        applyTopInset()
     }
 
     private func startObserving(_ scrollView: UIScrollView) {
         let id = ObjectIdentifier(scrollView)
-        let cancellable = scrollView.publisher(for: \.contentSize)
+        var cancellables = Set<AnyCancellable>()
+        scrollView.publisher(for: \.contentSize)
             .dropFirst()
             .removeDuplicates()
             .sink { [weak self, weak scrollView] _ in
                 guard let self, let scrollView else { return }
                 self.updateBottomInset(for: scrollView, id: id)
             }
+            .store(in: &cancellables)
         observedScrollViews[id] = ObservedScrollView(
             scrollView: scrollView,
-            cancellable: cancellable,
-            appliedBottomInset: 0
+            cancellables: cancellables,
+            appliedTopInset: 0,
+            appliedBottomInset: 0,
+            lastAdjustedTopInset: scrollView.adjustedContentInset.top
         )
+    }
+
+    private func handleAdjustedContentInsetChange(for scrollView: UIScrollView, id: ObjectIdentifier) {
+        guard let previousAdjustedTop = observedScrollViews[id]?.lastAdjustedTopInset else { return }
+        let newAdjustedTop = scrollView.adjustedContentInset.top
+        observedScrollViews[id]?.lastAdjustedTopInset = newAdjustedTop
+        guard newAdjustedTop > previousAdjustedTop + 0.5 else { return }
+        guard !scrollView.isDragging, !scrollView.isDecelerating else { return }
+        if abs(scrollView.contentOffset.y + previousAdjustedTop) <= 1.0 {
+            let newOffsetY = -newAdjustedTop
+            if newOffsetY.isFinite, scrollView.contentOffset.x.isFinite {
+                scrollView.contentOffset = CGPoint(x: scrollView.contentOffset.x, y: newOffsetY)
+            }
+        }
     }
 
     private func removeObservedScrollView(for id: ObjectIdentifier) {
         guard let entry = observedScrollViews.removeValue(forKey: id) else { return }
-        entry.cancellable.cancel()
-        if let scrollView = entry.scrollView, entry.appliedBottomInset > 0 {
+        entry.cancellables.forEach { $0.cancel() }
+        if let scrollView = entry.scrollView {
             var updatedInset = scrollView.contentInset
-            updatedInset.bottom = max(0, updatedInset.bottom - entry.appliedBottomInset)
-            scrollView.contentInset = updatedInset
+            var changed = false
+            if entry.appliedTopInset > 0 {
+                updatedInset.top = max(0, updatedInset.top - entry.appliedTopInset)
+                changed = true
+            }
+            if entry.appliedBottomInset > 0 {
+                updatedInset.bottom = max(0, updatedInset.bottom - entry.appliedBottomInset)
+                changed = true
+            }
+            if changed {
+                scrollView.contentInset = updatedInset
+            }
+        }
+    }
+
+    private func updateTopInset(for scrollView: UIScrollView, id: ObjectIdentifier) {
+        guard let currentApplied = observedScrollViews[id]?.appliedTopInset else { return }
+        let fullTopInset = CGFloat(
+            InsetCalculation.topAdditionalSafeAreaInset(
+                headerHeight: Double(headerViewHeight()),
+                inset: Double(inset()),
+                minimumHeaderHeight: Double(minimumHeaderHeight())
+            )
+        )
+        let baseTopInset = topInsetOverride() ?? max(0, minimumHeaderHeight())
+        let targetTopInset = max(0, fullTopInset - baseTopInset)
+        let delta = targetTopInset - currentApplied
+        guard abs(delta) > 0.5 else { return }
+
+        let previousAdjustedTop = scrollView.adjustedContentInset.top
+        let wasAtTop = abs(scrollView.contentOffset.y + previousAdjustedTop) <= 1.0
+            || (currentApplied == 0 && abs(scrollView.contentOffset.y) <= 1.0)
+
+        var updatedInset = scrollView.contentInset
+        updatedInset.top = max(0, updatedInset.top + delta)
+        scrollView.contentInset = updatedInset
+        observedScrollViews[id]?.appliedTopInset = targetTopInset
+        observedScrollViews[id]?.lastAdjustedTopInset = scrollView.adjustedContentInset.top
+
+        if wasAtTop, delta > 0, !scrollView.isDragging, !scrollView.isDecelerating {
+            let newOffsetY = -scrollView.adjustedContentInset.top
+            if newOffsetY.isFinite, scrollView.contentOffset.x.isFinite {
+                scrollView.contentOffset = CGPoint(x: scrollView.contentOffset.x, y: newOffsetY)
+            }
         }
     }
 
@@ -114,13 +179,7 @@ final class AdditionalSafeAreaInsetsCoordinator {
 
     private func applyTopInset() {
         guard let rootViewController else { return }
-        let topInset = topInsetOverride() ?? CGFloat(
-            InsetCalculation.topAdditionalSafeAreaInset(
-                headerHeight: Double(headerViewHeight()),
-                inset: Double(inset()),
-                minimumHeaderHeight: Double(minimumHeaderHeight())
-            )
-        )
+        let topInset = topInsetOverride() ?? max(0, minimumHeaderHeight())
         var updatedInsets = rootViewController.additionalSafeAreaInsets
         if abs(updatedInsets.top - topInset) > 0.5 {
             updatedInsets.top = topInset

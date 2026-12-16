@@ -15,9 +15,11 @@ final class PagerPageViewController: Pager.PageTabBarController {
 
     override func viewDidLayoutSubviews() {
         super.viewDidLayoutSubviews()
-        if !hasNotifiedInitialScrollView, let headerViewController {
+        if !hasNotifiedInitialScrollView,
+           let headerViewController,
+           let selectedVC = pagerState.selectedTab?.viewControllerIfLoaded {
             hasNotifiedInitialScrollView = true
-            headerViewController.didFinishTransition(to: contentScrollView(for: .top))
+            headerViewController.didFinishTransition(to: selectedVC)
         }
     }
 
@@ -29,7 +31,12 @@ final class PagerPageViewController: Pager.PageTabBarController {
         super.collectionView(collectionView, willDisplay: cell, forItemAt: indexPath)
         guard tabs.indices.contains(indexPath.row) else { return }
         let tab = tabs[indexPath.row]
-        if tab.id != pagerState.selectedTabID {
+        if tab.id == pagerState.selectedTabID {
+            if !hasNotifiedInitialScrollView, let headerViewController {
+                hasNotifiedInitialScrollView = true
+                headerViewController.didFinishTransition(to: tab.viewController)
+            }
+        } else {
             headerViewController?.willTransition(to: [tab.viewController])
         }
     }
@@ -60,9 +67,11 @@ final class PagerPageViewController: Pager.PageTabBarController {
 
     private func notifySettledScrollView() {
         guard let headerViewController else { return }
-        let scrollView = pagerState.selectedTab?.viewControllerIfLoaded?.contentScrollView(for: .top)
-            ?? contentScrollView(for: .top)
-        headerViewController.didFinishTransition(to: scrollView)
+        if let selectedVC = pagerState.selectedTab?.viewControllerIfLoaded {
+            headerViewController.didFinishTransition(to: selectedVC)
+        } else {
+            headerViewController.didFinishTransition(to: contentScrollView(for: .top))
+        }
     }
 }
 
@@ -80,8 +89,11 @@ extension PagerPageViewController: Pager.PageTabBarControllerDelegate {
     ) {
         didNotifyTransitionInDelegate = true
         guard let headerViewController else { return }
-        let scrollView = selectedTab?.viewController.contentScrollView(for: .top) ?? contentScrollView(for: .top)
-        headerViewController.didFinishTransition(to: scrollView)
+        if let selectedVC = selectedTab?.viewController {
+            headerViewController.didFinishTransition(to: selectedVC)
+        } else {
+            headerViewController.didFinishTransition(to: contentScrollView(for: .top))
+        }
     }
 }
 

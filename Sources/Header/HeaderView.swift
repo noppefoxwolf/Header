@@ -18,11 +18,12 @@ public final class HeaderView: UIView {
 
     weak var delegate: (any HeaderViewDelegate)?
     private var needsMetricsUpdateAfterStretch = false
+    private var wasStretchedInLastLayout = false
     var isStretched: Bool = false {
         didSet {
             if oldValue, !isStretched, needsMetricsUpdateAfterStretch {
                 needsMetricsUpdateAfterStretch = false
-                notifyLayoutHeightChangeIfNeeded()
+                invalidateLayoutMetrics()
             }
         }
     }
@@ -66,10 +67,13 @@ public final class HeaderView: UIView {
 
     public override func layoutSubviews() {
         super.layoutSubviews()
-        let width = bounds.width
-        if cachedMetrics == nil || abs((cachedMetrics?.width ?? 0) - Double(width)) > 0.5 {
-            notifyLayoutHeightChangeIfNeeded()
+        if isStretched {
+            wasStretchedInLastLayout = true
+            needsMetricsUpdateAfterStretch = true
+            return
         }
+        wasStretchedInLastLayout = false
+        notifyLayoutHeightChangeIfNeeded()
     }
 
     private func notifyLayoutHeightChangeIfNeeded() {
@@ -82,6 +86,11 @@ public final class HeaderView: UIView {
         }
         lastReportedMetrics = currentMetrics
         delegate?.headerViewDidChangeLayoutHeight(self)
+    }
+
+    func invalidateLayoutMetrics() {
+        cachedMetrics = nil
+        setNeedsLayout()
     }
 
     func headerViewHeight(for width: CGFloat) -> CGFloat {
@@ -107,15 +116,31 @@ public final class HeaderView: UIView {
         }
         let metrics = LayoutMetrics(
             width: Double(width),
-            bannerHeight: Double(fittingHeight(of: _bannerView, for: width)),
-            contentHeight: Double(fittingHeight(of: _contentView, for: width)),
-            paletteHeight: Double(fittingHeight(of: _paletteView, for: width))
+            bannerHeight: Double(bannerFittingHeight(for: width)),
+            contentHeight: Double(fittingHeight(of: _contentView, for: width, prefersIntrinsicFloor: false)),
+            paletteHeight: Double(fittingHeight(of: _paletteView, for: width, prefersIntrinsicFloor: true))
         )
         cachedMetrics = metrics
         return metrics
     }
 
-    private func fittingHeight(of view: UIView, for width: CGFloat) -> CGFloat {
+    private func bannerFittingHeight(for width: CGFloat) -> CGFloat {
+        let measured = fittingHeight(of: _bannerView, for: width, prefersIntrinsicFloor: false)
+        // SwiftUI hosting views using safeAreaPadding + backgroundExtensionEffect can report
+        // a compressed height that omits top safeAreaPadding when measured with height = 0,
+        // while Auto Layout lays them out at their true unstretched height.
+        if delegate != nil,
+           !isStretched,
+           !wasStretchedInLastLayout,
+           abs(_bannerView.bounds.width - width) <= 0.5,
+           _bannerView.bounds.height.isFinite,
+           _bannerView.bounds.height > 0 {
+            return max(measured, _bannerView.bounds.height)
+        }
+        return measured
+    }
+
+    private func fittingHeight(of view: UIView, for width: CGFloat, prefersIntrinsicFloor: Bool) -> CGFloat {
         guard width.isFinite, width > 0 else { return 0 }
 
         // A finite compressed height prevents SwiftUI hosting views from
@@ -124,12 +149,18 @@ public final class HeaderView: UIView {
             width: width,
             height: UIView.layoutFittingCompressedSize.height
         )
-        let height = view.systemLayoutSizeFitting(
+        let fitting = view.systemLayoutSizeFitting(
             targetSize,
             withHorizontalFittingPriority: .required,
             verticalFittingPriority: .fittingSizeLevel
         ).height
-        return height.isFinite ? max(0, height) : 0
+        let validFitting = fitting.isFinite ? max(0, fitting) : 0
+        let intrinsic = view.intrinsicContentSize.height
+        let validIntrinsic = (intrinsic != UIView.noIntrinsicMetric && intrinsic.isFinite) ? max(0, intrinsic) : 0
+        if prefersIntrinsicFloor {
+            return max(validFitting, validIntrinsic)
+        }
+        return validFitting > 0 ? validFitting : validIntrinsic
     }
 
     private func setup() {
@@ -183,6 +214,7 @@ public final class HeaderView: UIView {
         cachedMetrics = nil
 
         newView.setContentHuggingPriority(.defaultLow, for: .vertical)
+        newView.setContentCompressionResistancePriority(.required, for: .vertical)
         newView.insetsLayoutMarginsFromSafeArea = false
         delegate?.headerView(self, didRemoveSubview: oldView)
         setNeedsLayout()

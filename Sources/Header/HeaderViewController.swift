@@ -148,6 +148,7 @@ public final class HeaderViewController: UIViewController {
 
     private var topBarBackgroundContainerView: UIView?
     private var topBarBackgroundHeightConstraint: NSLayoutConstraint?
+    private var rootViewControllerBottomConstraint: NSLayoutConstraint?
     private var scrollSource: ScrollSource = .unattached
     private var pendingTransformedViewControllers: [WeakViewControllerBox] = []
 
@@ -581,9 +582,11 @@ public final class HeaderViewController: UIViewController {
         view.addSubview(rootViewController.view)
         rootViewController.view.translatesAutoresizingMaskIntoConstraints = false
         rootViewController.didMove(toParent: self)
+        let bottomConstraint = rootViewController.view.bottomAnchor.constraint(equalTo: view.bottomAnchor)
+        rootViewControllerBottomConstraint = bottomConstraint
         NSLayoutConstraint.activate([
             rootViewController.view.topAnchor.constraint(equalTo: view.topAnchor),
-            view.bottomAnchor.constraint(equalTo: rootViewController.view.bottomAnchor),
+            bottomConstraint,
             rootViewController.view.leadingAnchor.constraint(equalTo: view.leadingAnchor),
             view.trailingAnchor.constraint(equalTo: rootViewController.view.trailingAnchor)
         ])
@@ -654,6 +657,11 @@ public final class HeaderViewController: UIViewController {
     private func updateNonScrollableContentTransform() {
         guard isViewLoaded else { return }
         let targetTranslationY: CGFloat = scrollSource.isFallback ? currentNonScrollableContentTranslationY : 0
+        let extraBottomHeight = max(0, -targetTranslationY)
+        if let rootViewControllerBottomConstraint,
+           abs(rootViewControllerBottomConstraint.constant - extraBottomHeight) > 0.5 {
+            rootViewControllerBottomConstraint.constant = extraBottomHeight
+        }
         if abs(rootViewController.view.transform.ty - targetTranslationY) > 0.5 ||
            (targetTranslationY == 0 && !rootViewController.view.transform.isIdentity) {
             rootViewController.view.transform = targetTranslationY == 0

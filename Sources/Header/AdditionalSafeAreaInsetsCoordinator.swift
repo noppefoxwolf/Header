@@ -4,19 +4,19 @@ import UIKit
 
 @MainActor
 final class AdditionalSafeAreaInsetsCoordinator {
-    private var contentSizeCancellables: [ObjectIdentifier: AnyCancellable] = [:]
-    private var contentHeights: [ObjectIdentifier: CGFloat] = [:]
-    private var currentBottomInsetValue: CGFloat = 0
+    private struct ObservedScrollView {
+        weak var scrollView: UIScrollView?
+        var cancellable: AnyCancellable
+        var appliedBottomInset: CGFloat
+    }
+
+    private var observedScrollViews: [ObjectIdentifier: ObservedScrollView] = [:]
     private weak var rootViewController: UIViewController?
     private let inset: () -> CGFloat
     private let headerViewHeight: () -> CGFloat
     private let minimumHeaderHeight: () -> CGFloat
     private let availableHeight: () -> CGFloat
     private let topInsetOverride: () -> CGFloat?
-
-    var currentBottomInset: CGFloat {
-        currentBottomInsetValue
-    }
 
     init(
         rootViewController: UIViewController,
@@ -35,65 +35,84 @@ final class AdditionalSafeAreaInsetsCoordinator {
     }
 
     @MainActor deinit {
-        contentSizeCancellables.values.forEach { $0.cancel() }
+        for id in Array(observedScrollViews.keys) {
+            removeObservedScrollView(for: id)
+        }
     }
 
     func updateObservedScrollViews(_ scrollViews: [UIScrollView]) {
         let identifiers = Set(scrollViews.map { ObjectIdentifier($0) })
-        let removedIds = contentSizeCancellables.keys.filter { !identifiers.contains($0) }
+        let removedIds = observedScrollViews.keys.filter { !identifiers.contains($0) }
         for id in removedIds {
-            contentSizeCancellables[id]?.cancel()
-            contentSizeCancellables.removeValue(forKey: id)
-            contentHeights.removeValue(forKey: id)
+            removeObservedScrollView(for: id)
         }
 
         for scrollView in scrollViews {
             let id = ObjectIdentifier(scrollView)
-            if contentSizeCancellables[id] == nil {
+            if observedScrollViews[id] == nil {
                 startObserving(scrollView)
-            } else {
-                contentHeights[id] = scrollView.contentSize.height
             }
+            updateBottomInset(for: scrollView, id: id)
         }
 
-        recalculateBottomInset()
-        applyInsets()
+        applyTopInset()
     }
 
     func refresh() {
-        recalculateBottomInset()
-        applyInsets()
+        for (id, entry) in observedScrollViews {
+            guard let scrollView = entry.scrollView else {
+                removeObservedScrollView(for: id)
+                continue
+            }
+            updateBottomInset(for: scrollView, id: id)
+        }
+        applyTopInset()
     }
 
     private func startObserving(_ scrollView: UIScrollView) {
         let id = ObjectIdentifier(scrollView)
-        contentHeights[id] = scrollView.contentSize.height
-        contentSizeCancellables[id] = scrollView.publisher(for: \.contentSize)
+        let cancellable = scrollView.publisher(for: \.contentSize)
             .dropFirst()
             .removeDuplicates()
-            .sink { [weak self, weak scrollView] contentSize in
-                guard let self, scrollView != nil else { return }
-                self.contentHeights[id] = contentSize.height
-                if self.recalculateBottomInset() {
-                    self.applyInsets()
-                }
+            .sink { [weak self, weak scrollView] _ in
+                guard let self, let scrollView else { return }
+                self.updateBottomInset(for: scrollView, id: id)
             }
+        observedScrollViews[id] = ObservedScrollView(
+            scrollView: scrollView,
+            cancellable: cancellable,
+            appliedBottomInset: 0
+        )
     }
 
-    @discardableResult
-    private func recalculateBottomInset() -> Bool {
-        let maxInset = CGFloat(
+    private func removeObservedScrollView(for id: ObjectIdentifier) {
+        guard let entry = observedScrollViews.removeValue(forKey: id) else { return }
+        entry.cancellable.cancel()
+        if let scrollView = entry.scrollView, entry.appliedBottomInset > 0 {
+            var updatedInset = scrollView.contentInset
+            updatedInset.bottom = max(0, updatedInset.bottom - entry.appliedBottomInset)
+            scrollView.contentInset = updatedInset
+        }
+    }
+
+    private func updateBottomInset(for scrollView: UIScrollView, id: ObjectIdentifier) {
+        guard let currentApplied = observedScrollViews[id]?.appliedBottomInset else { return }
+        let targetBottomInset = CGFloat(
             InsetCalculation.bottomAdditionalSafeAreaInset(
                 availableHeight: Double(availableHeight()),
-                contentHeights: contentHeights.values.map(Double.init)
+                contentHeights: [Double(scrollView.contentSize.height)]
             )
         )
-        guard maxInset != currentBottomInsetValue else { return false }
-        currentBottomInsetValue = maxInset
-        return true
+        let delta = targetBottomInset - currentApplied
+        guard abs(delta) > 0.5 else { return }
+
+        var updatedInset = scrollView.contentInset
+        updatedInset.bottom = max(0, updatedInset.bottom + delta)
+        scrollView.contentInset = updatedInset
+        observedScrollViews[id]?.appliedBottomInset = targetBottomInset
     }
 
-    private func applyInsets() {
+    private func applyTopInset() {
         guard let rootViewController else { return }
         let topInset = topInsetOverride() ?? CGFloat(
             InsetCalculation.topAdditionalSafeAreaInset(
@@ -102,11 +121,9 @@ final class AdditionalSafeAreaInsetsCoordinator {
                 minimumHeaderHeight: Double(minimumHeaderHeight())
             )
         )
-        let bottomInset = currentBottomInsetValue
         var updatedInsets = rootViewController.additionalSafeAreaInsets
-        if abs(updatedInsets.top - topInset) > 0.5 || abs(updatedInsets.bottom - bottomInset) > 0.5 {
+        if abs(updatedInsets.top - topInset) > 0.5 {
             updatedInsets.top = topInset
-            updatedInsets.bottom = bottomInset
             rootViewController.additionalSafeAreaInsets = updatedInsets
         }
     }

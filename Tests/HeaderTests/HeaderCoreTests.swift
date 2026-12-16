@@ -317,4 +317,34 @@ struct HeaderCoreTests {
         }
         #expect(weakHeaderVC == nil)
     }
+
+    @Test
+    func headerViewControllerAttachesScrollViewRegisteredDuringChildLayout() {
+        @MainActor
+        final class DeferredScrollRootViewController: UIViewController {
+            let scrollView = UIScrollView()
+
+            override func viewDidLayoutSubviews() {
+                super.viewDidLayoutSubviews()
+                if contentScrollView(for: .top) == nil {
+                    setContentScrollView(scrollView, for: .top)
+                }
+            }
+        }
+
+        let rootVC = DeferredScrollRootViewController()
+        let headerVC = HeaderViewController(rootViewController: rootVC)
+        let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 390, height: 844))
+        window.rootViewController = headerVC
+        window.makeKeyAndVisible()
+
+        headerVC.viewIsAppearing(false)
+        #expect(rootVC.scrollView.panGestureRecognizer.view === rootVC.scrollView)
+
+        headerVC.view.setNeedsLayout()
+        headerVC.view.layoutIfNeeded()
+        headerVC.viewDidAppear(false)
+
+        #expect(rootVC.scrollView.panGestureRecognizer.view === headerVC.view)
+    }
 }

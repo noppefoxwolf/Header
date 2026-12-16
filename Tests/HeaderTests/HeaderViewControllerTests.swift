@@ -536,4 +536,74 @@ struct HeaderViewControllerTests {
 
         #expect(abs(headerView.headerViewHeight(for: 320) - 354) <= 1.0)
     }
+
+    @Test
+    func reassigningSameHeaderChildViewControllerKeepsViewAttached() {
+        let rootVC = UIViewController()
+        let headerVC = HeaderViewController(rootViewController: rootVC)
+        headerVC.loadViewIfNeeded()
+
+        let bannerVC = UIViewController()
+        bannerVC.view.heightAnchor.constraint(equalToConstant: 120).isActive = true
+
+        headerVC.setHeaderBanner(bannerVC)
+        #expect(bannerVC.view.superview != nil)
+        #expect(headerVC.headerView.bannerView === bannerVC.view)
+
+        headerVC.setHeaderBanner(bannerVC)
+        #expect(bannerVC.view.superview != nil)
+        #expect(headerVC.headerView.bannerView === bannerVC.view)
+        #expect(bannerVC.parent === headerVC)
+    }
+
+    @Test
+    func headerViewHitTestIgnoresPaletteWhenHeaderIsHiddenOrDisabled() {
+        let headerView = HeaderView(frame: CGRect(x: 0, y: 0, width: 320, height: 100))
+        headerView.extendsContentViewHitArea = true
+
+        let paletteButton = UIButton(type: .system)
+        paletteButton.heightAnchor.constraint(equalToConstant: 44).isActive = true
+        headerView.paletteView = paletteButton
+        headerView.layoutIfNeeded()
+
+        let paletteCenter = headerView.convert(
+            CGPoint(x: paletteButton.bounds.midX, y: paletteButton.bounds.midY),
+            from: paletteButton
+        )
+        #expect(headerView.hitTest(paletteCenter, with: nil) === paletteButton)
+
+        headerView.isHidden = true
+        #expect(headerView.hitTest(paletteCenter, with: nil) == nil)
+
+        headerView.isHidden = false
+        headerView.isUserInteractionEnabled = false
+        #expect(headerView.hitTest(paletteCenter, with: nil) == nil)
+    }
+
+    @Test
+    func headerViewFlushesHeightChangesAfterStretchEnds() {
+        let headerView = HeaderView(frame: CGRect(x: 0, y: 0, width: 320, height: 300))
+
+        let bannerView = UIView()
+        let bannerHeight = bannerView.heightAnchor.constraint(equalToConstant: 120)
+        bannerHeight.isActive = true
+
+        let contentView = UIView()
+        contentView.heightAnchor.constraint(equalToConstant: 100).isActive = true
+
+        headerView.bannerView = bannerView
+        headerView.contentView = contentView
+        headerView.layoutIfNeeded()
+        #expect(abs(headerView.headerViewHeight(for: 320) - 220) <= 1.0)
+
+        headerView.isStretched = true
+        bannerHeight.constant = 180
+        headerView.frame.size.height = 360
+        headerView.setNeedsLayout()
+        headerView.layoutIfNeeded()
+
+        // Once stretch ends, the deferred metrics recalculation flushes immediately.
+        headerView.isStretched = false
+        #expect(abs(headerView.headerViewHeight(for: 320) - 280) <= 1.0)
+    }
 }

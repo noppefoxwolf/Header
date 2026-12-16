@@ -21,7 +21,7 @@ public enum ScrollState: Equatable, Hashable, Sendable {
         if adjustedTopOffset < 0 {
             self = .stretched
         } else if maxHeaderShift <= 0 {
-            self = .shrinking(isContentViewOverlappingSafeArea: adjustedTopOffset > 0)
+            self = adjustedTopOffset > 0 ? .pinned : .shrinking(isContentViewOverlappingSafeArea: false)
         } else if adjustedTopOffset >= maxHeaderShift {
             self = .pinned
         } else {

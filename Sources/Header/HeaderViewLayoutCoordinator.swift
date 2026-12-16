@@ -58,6 +58,7 @@ final class HeaderViewLayoutCoordinator {
     }
 
     private func updateHeaderConstants(top: CGFloat, bottom: CGFloat) {
+        guard top.isFinite, bottom.isFinite else { return }
         if headerTopConstraint.constant != top {
             headerTopConstraint.constant = top
         }

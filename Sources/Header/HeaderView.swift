@@ -17,7 +17,15 @@ public final class HeaderView: UIView {
     private var lastReportedMetrics: LayoutMetrics?
 
     weak var delegate: (any HeaderViewDelegate)?
-    var isStretched: Bool = false
+    private var needsMetricsUpdateAfterStretch = false
+    var isStretched: Bool = false {
+        didSet {
+            if oldValue, !isStretched, needsMetricsUpdateAfterStretch {
+                needsMetricsUpdateAfterStretch = false
+                notifyLayoutHeightChangeIfNeeded()
+            }
+        }
+    }
 
     /// The top stretchable banner view, or `nil` when empty.
     public var bannerView: UIView? {
@@ -133,7 +141,11 @@ public final class HeaderView: UIView {
         stackView.distribution = .fill
         stackView.translatesAutoresizingMaskIntoConstraints = false
         stackView.onLayoutSubviews = { [weak self] in
-            guard let self, !self.isStretched else { return }
+            guard let self else { return }
+            if self.isStretched {
+                self.needsMetricsUpdateAfterStretch = true
+                return
+            }
             self.notifyLayoutHeightChangeIfNeeded()
         }
         
@@ -163,7 +175,7 @@ public final class HeaderView: UIView {
     }
 
     private func setBannerView(_ newView: UIView) {
-        guard newView !== _bannerView else { return }
+        guard newView !== _bannerView || newView.superview !== stackView else { return }
 
         let oldView = _bannerView
         stackView.replaceArrangedSubview(oldView, with: newView, after: oldView, fallbackIndex: 0)
@@ -177,7 +189,7 @@ public final class HeaderView: UIView {
     }
 
     private func setContentView(_ newView: UIView) {
-        guard newView !== _contentView else { return }
+        guard newView !== _contentView || newView.superview !== stackView else { return }
 
         let oldView = _contentView
         stackView.replaceArrangedSubview(oldView, with: newView, after: _bannerView, fallbackIndex: 1)
@@ -191,7 +203,7 @@ public final class HeaderView: UIView {
     }
     
     private func setPaletteView(_ newView: UIView) {
-        guard newView !== _paletteView else { return }
+        guard newView !== _paletteView || newView.superview !== stackView else { return }
 
         let oldView = _paletteView
         stackView.replaceArrangedSubview(oldView, with: newView, after: _contentView, fallbackIndex: 2)
@@ -211,6 +223,9 @@ public final class HeaderView: UIView {
         guard extendsContentViewHitArea else {
             return super.hitTest(point, with: event)
         }
+        guard isUserInteractionEnabled, !isHidden, alpha > 0.01 else {
+            return nil
+        }
         if clipsToBounds && !self.point(inside: point, with: event) {
             return nil
         }
@@ -224,10 +239,7 @@ public final class HeaderView: UIView {
             }
         }
         
-        guard isUserInteractionEnabled,
-              !isHidden,
-              alpha > 0.01,
-              _contentView.isUserInteractionEnabled,
+        guard _contentView.isUserInteractionEnabled,
               !_contentView.isHidden,
               !_contentView.clipsToBounds,
               _contentView.alpha > 0.01 else {

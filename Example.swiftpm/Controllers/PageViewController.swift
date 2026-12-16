@@ -3,6 +3,7 @@ import Header
 
 final class PageViewController: UIPageViewController {
     private(set) var pages: [UIViewController]
+    private var selectionTransitionToken = 0
     
     init(pages: [UIViewController] = PageViewController.makeDefaultPages()) {
         self.pages = pages
@@ -45,9 +46,11 @@ final class PageViewController: UIPageViewController {
             direction = .forward
         }
 
+        selectionTransitionToken += 1
+        let transitionToken = selectionTransitionToken
         headerViewController?.willTransition(to: [targetViewController])
         setViewControllers([targetViewController], direction: direction, animated: animated) { [weak self] finished in
-            guard let self, let headerViewController else { return }
+            guard let self, self.selectionTransitionToken == transitionToken, let headerViewController else { return }
             if finished {
                 headerViewController.didFinishTransition(to: targetViewController)
             } else {

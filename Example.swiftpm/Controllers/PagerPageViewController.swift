@@ -14,11 +14,9 @@ final class PagerPageViewController: Pager.PageTabBarController {
 
     override func viewDidLayoutSubviews() {
         super.viewDidLayoutSubviews()
-        if !hasNotifiedInitialScrollView,
-           let headerViewController,
-           let scrollView = contentScrollView(for: .top) {
+        if !hasNotifiedInitialScrollView, let headerViewController {
             hasNotifiedInitialScrollView = true
-            headerViewController.didFinishTransition(to: scrollView)
+            headerViewController.didFinishTransition(to: contentScrollView(for: .top))
         }
     }
 

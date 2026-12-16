@@ -22,6 +22,10 @@ final class PendingScrollOffsetSynchronizer {
         self.safeAreaTop = safeAreaTop
     }
 
+    @MainActor deinit {
+        stopObservingPendingScrollOffsets()
+    }
+
     func synchronizePendingScrollOffsets(_ pendingScrollViews: [UIScrollView]) {
         guard let activeScrollView = activeScrollView() else { return }
         isSynchronizingPendingOffsets = true

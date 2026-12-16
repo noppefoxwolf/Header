@@ -17,19 +17,31 @@ public final class HeaderView: UIView {
 
     weak var delegate: (any HeaderViewDelegate)?
 
+    /// The top stretchable banner view, or `nil` when empty.
     public var bannerView: UIView? {
         get { _bannerView is EmptyView ? nil : _bannerView }
-        set { setBannerView(newValue ?? EmptyView()) }
+        set {
+            if newValue == nil, _bannerView is EmptyView { return }
+            setBannerView(newValue ?? EmptyView())
+        }
     }
     
+    /// The middle header content view, or `nil` when empty.
     public var contentView: UIView? {
         get { _contentView is EmptyView ? nil : _contentView }
-        set { setContentView(newValue ?? EmptyView()) }
+        set {
+            if newValue == nil, _contentView is EmptyView { return }
+            setContentView(newValue ?? EmptyView())
+        }
     }
 
+    /// The pinned bottom palette view (such as a tab bar or action row), or `nil` when empty.
     public var paletteView: UIView? {
         get { _paletteView is EmptyView ? nil : _paletteView }
-        set { setPaletteView(newValue ?? EmptyView()) }
+        set {
+            if newValue == nil, _paletteView is EmptyView { return }
+            setPaletteView(newValue ?? EmptyView())
+        }
     }
     
     override init(frame: CGRect) {

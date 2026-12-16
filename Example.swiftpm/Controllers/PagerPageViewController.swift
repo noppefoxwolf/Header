@@ -4,10 +4,22 @@ import UIKit
 import Header
 
 final class PagerPageViewController: Pager.PageTabBarController {
+    private var hasNotifiedInitialScrollView = false
+
     override func viewDidLoad() {
         super.viewDidLoad()
         delegate = self
         navigationItem.rightBarButtonItem = UIBarButtonItem(title: "Edit")
+    }
+
+    override func viewDidLayoutSubviews() {
+        super.viewDidLayoutSubviews()
+        if !hasNotifiedInitialScrollView,
+           let headerViewController,
+           let scrollView = contentScrollView(for: .top) {
+            hasNotifiedInitialScrollView = true
+            headerViewController.didFinishTransition(to: scrollView)
+        }
     }
 }
 

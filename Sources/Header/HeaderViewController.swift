@@ -176,23 +176,33 @@ public final class HeaderViewController: UIViewController {
 
     public override func viewIsAppearing(_ animated: Bool) {
         super.viewIsAppearing(animated)
+        attachInitialScrollViewIfNeeded()
+    }
 
-        if !hasAttachedInitialScrollView,
-           activeScrollView == nil,
-           let scrollView = rootViewController.contentScrollView(for: .top) {
-            hasAttachedInitialScrollView = true
-            didFinishTransition(to: scrollView)
-        }
+    public override func viewDidAppear(_ animated: Bool) {
+        super.viewDidAppear(animated)
+        attachInitialScrollViewIfNeeded()
     }
 
     public override func viewDidLayoutSubviews() {
         super.viewDidLayoutSubviews()
+        attachInitialScrollViewIfNeeded()
         updateLayoutAttributesSafeAreaInsets()
         refreshHeaderLayout()
         if let topBarBackgroundContainerView,
            view.subviews.last !== topBarBackgroundContainerView {
             view.bringSubviewToFront(topBarBackgroundContainerView)
         }
+    }
+
+    private func attachInitialScrollViewIfNeeded() {
+        guard !hasAttachedInitialScrollView,
+              activeScrollView == nil,
+              let scrollView = rootViewController.contentScrollView(for: .top) else {
+            return
+        }
+        hasAttachedInitialScrollView = true
+        didFinishTransition(to: scrollView)
     }
 
     public override func viewSafeAreaInsetsDidChange() {

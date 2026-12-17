@@ -168,12 +168,16 @@ final class ExampleMenuViewController: UITableViewController {
         tableView.deselectRow(at: indexPath, animated: true)
         let demo = demos[indexPath.row]
         if demo == .dawnBannerStretchRepro {
+            let previousRoot = view.window?.rootViewController
+            let window = view.window
             let tabBarController = DawnSidebarTabBarController(
                 bannerImageStyle: bannerImageStyle,
-                paletteEnabled: paletteEnabled
+                paletteEnabled: paletteEnabled,
+                onClose: { [weak window] in
+                    window?.rootViewController = previousRoot
+                }
             )
-            tabBarController.modalPresentationStyle = .fullScreen
-            present(tabBarController, animated: true)
+            window?.rootViewController = tabBarController
             return
         }
         let rootViewController = demo.makeRootViewController()

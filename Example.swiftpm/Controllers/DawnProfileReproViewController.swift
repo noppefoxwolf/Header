@@ -7,14 +7,17 @@ import UIKit
 final class DawnSidebarTabBarController: UITabBarController {
     private let bannerImageStyle: HeaderBannerView.ImageStyle
     private let paletteEnabled: Bool
+    private let onClose: () -> Void
     private var profileTab: UITab?
 
     init(
         bannerImageStyle: HeaderBannerView.ImageStyle,
-        paletteEnabled: Bool
+        paletteEnabled: Bool,
+        onClose: @escaping () -> Void
     ) {
         self.bannerImageStyle = bannerImageStyle
         self.paletteEnabled = paletteEnabled
+        self.onClose = onClose
         super.init(nibName: nil, bundle: nil)
     }
 
@@ -36,10 +39,26 @@ final class DawnSidebarTabBarController: UITabBarController {
                     self?.openProfileFromSidebar()
                 },
                 onClose: { [weak self] in
-                    self?.dismiss(animated: true)
+                    self?.onClose()
                 }
             )
             return UINavigationController(rootViewController: homeVC)
+        }
+
+        let notificationsTab = UITab(
+            title: "Notifications",
+            image: UIImage(systemName: "bell"),
+            identifier: "repro.notifications"
+        ) { _ in
+            UINavigationController(
+                rootViewController: CollectionViewController(title: "Notifications", cellCount: 30)
+            )
+        }
+
+        let searchTab = UISearchTab { _ in
+            UINavigationController(
+                rootViewController: CollectionViewController(title: "Search", cellCount: 30)
+            )
         }
 
         let profileTab = UITab(
@@ -53,7 +72,7 @@ final class DawnSidebarTabBarController: UITabBarController {
                 bannerImageStyle: style,
                 paletteEnabled: palette,
                 onClose: { [weak self] in
-                    self?.dismiss(animated: true)
+                    self?.onClose()
                 }
             )
             return UINavigationController(rootViewController: profileVC)
@@ -61,12 +80,17 @@ final class DawnSidebarTabBarController: UITabBarController {
         profileTab.isHidden = true
         self.profileTab = profileTab
 
-        tabs = [homeTab, profileTab]
+        let compactTabs: [UITab] = [homeTab, notificationsTab, searchTab]
+        compactTabIdentifiers = compactTabs.map(\.identifier)
+        setTabs(compactTabs + [profileTab], animated: false)
     }
 
     private func openProfileFromSidebar() {
         guard let profileTab else { return }
         sidebar.isHidden = true
+        if let viewController = profileTab.viewController, viewController.parent == nil {
+            addChild(viewController)
+        }
         selectedTab = profileTab
     }
 }
@@ -169,33 +193,21 @@ final class DawnProfileWrapperViewController: UIViewController {
                 title: "Posts",
                 id: "dawn-posts",
                 viewControllerProvider: { _ in
-                    CollectionViewController(
-                        title: "Posts",
-                        cellCount: 100,
-                        refreshControlEnabled: true
-                    )
+                    CollectionViewController(title: "Posts", cellCount: 100)
                 }
             ),
             PageTab(
                 title: "Media",
                 id: "dawn-media",
                 viewControllerProvider: { _ in
-                    CollectionViewController(
-                        title: "Media",
-                        cellCount: 50,
-                        refreshControlEnabled: true
-                    )
+                    CollectionViewController(title: "Media", cellCount: 50)
                 }
             ),
             PageTab(
                 title: "Pinned",
                 id: "dawn-pinned",
                 viewControllerProvider: { _ in
-                    CollectionViewController(
-                        title: "Pinned",
-                        cellCount: 20,
-                        refreshControlEnabled: true
-                    )
+                    CollectionViewController(title: "Pinned", cellCount: 20)
                 }
             ),
         ]

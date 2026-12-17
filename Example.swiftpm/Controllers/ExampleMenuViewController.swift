@@ -167,6 +167,15 @@ final class ExampleMenuViewController: UITableViewController {
         guard let section = Section(rawValue: indexPath.section), section == .demos else { return }
         tableView.deselectRow(at: indexPath, animated: true)
         let demo = demos[indexPath.row]
+        if demo == .dawnBannerStretchRepro {
+            let tabBarController = DawnSidebarTabBarController(
+                bannerImageStyle: bannerImageStyle,
+                paletteEnabled: paletteEnabled
+            )
+            tabBarController.modalPresentationStyle = .fullScreen
+            present(tabBarController, animated: true)
+            return
+        }
         let rootViewController = demo.makeRootViewController()
         let palette: HeaderDemoFactory.Palette = paletteEnabled ? .automatic : .none
         let headerViewController = HeaderDemoFactory.make(

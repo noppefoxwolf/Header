@@ -68,6 +68,7 @@ final class CollectionViewController: UICollectionViewController {
     private let initialTitle: String
     private let cellCount: Int
     private let applyDelay: TimeInterval
+    private let refreshControlEnabled: Bool
     
     private let cellRegistration = UICollectionView.CellRegistration(
         handler: { (cell: UICollectionViewListCell, indexPath, item: Item) in
@@ -93,10 +94,11 @@ final class CollectionViewController: UICollectionViewController {
         )
     }()
     
-    init(title: String = "タイムライン", cellCount: Int = 100, applyDelay: TimeInterval = 0) {
+    init(title: String = "タイムライン", cellCount: Int = 100, applyDelay: TimeInterval = 0, refreshControlEnabled: Bool = false) {
         self.initialTitle = title
         self.cellCount = max(0, cellCount)
         self.applyDelay = max(0, applyDelay)
+        self.refreshControlEnabled = refreshControlEnabled
         super.init(collectionViewLayout: UICollectionViewLayout())
     }
     
@@ -111,6 +113,19 @@ final class CollectionViewController: UICollectionViewController {
         collectionView.alwaysBounceVertical = true
         collectionView.backgroundColor = .systemBackground
         collectionView.dataSource = dataSource
+        if refreshControlEnabled {
+            let refreshControl = UIRefreshControl()
+            refreshControl.addAction(
+                UIAction { [weak refreshControl] _ in
+                    Task { @MainActor in
+                        try? await Task.sleep(for: .milliseconds(800))
+                        refreshControl?.endRefreshing()
+                    }
+                },
+                for: .valueChanged
+            )
+            collectionView.refreshControl = refreshControl
+        }
         self.title = initialTitle
         navigationItem.rightBarButtonItem = UIBarButtonItem(title: "Edit")
         

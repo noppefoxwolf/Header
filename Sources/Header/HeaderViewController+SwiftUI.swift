@@ -64,7 +64,7 @@ extension HeaderViewController {
             return
         }
         setHeaderBanner(
-            makeHostingController(content, ignoreSafeAreaPadding: [.bottom])
+            makeHostingController(content, ignoreSafeAreaPadding: [.bottom, .leading, .trailing])
         )
     }
 
@@ -76,7 +76,7 @@ extension HeaderViewController {
             return
         }
         setHeaderBanner(
-            makeHostingController(content, ignoreSafeAreaPadding: [.bottom])
+            makeHostingController(content, ignoreSafeAreaPadding: [.bottom, .leading, .trailing])
         )
     }
     

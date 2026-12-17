@@ -23,6 +23,9 @@ public final class HeaderView: UIView {
     private var wasStretchedInLastLayout = false
     var isStretched: Bool = false {
         didSet {
+            if oldValue, !isStretched {
+                wasStretchedInLastLayout = true
+            }
             if oldValue, !isStretched, needsMetricsUpdateAfterStretch {
                 needsMetricsUpdateAfterStretch = false
                 invalidateLayoutMetrics()
@@ -74,8 +77,8 @@ public final class HeaderView: UIView {
             needsMetricsUpdateAfterStretch = true
             return
         }
-        wasStretchedInLastLayout = false
         notifyLayoutHeightChangeIfNeeded()
+        wasStretchedInLastLayout = false
     }
 
     private func notifyLayoutHeightChangeIfNeeded() {
@@ -177,6 +180,7 @@ public final class HeaderView: UIView {
         stackView.onLayoutSubviews = { [weak self] in
             guard let self else { return }
             if self.isStretched {
+                self.wasStretchedInLastLayout = true
                 self.needsMetricsUpdateAfterStretch = true
                 return
             }

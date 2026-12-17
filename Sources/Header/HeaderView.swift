@@ -19,8 +19,6 @@ public final class HeaderView: UIView {
     weak var delegate: (any HeaderViewDelegate)?
     // Defer metric recomputation while stretched so pull-to-stretch bounds never pollute resting height.
     private var needsMetricsUpdateAfterStretch = false
-    // Tracks whether the most recent layout pass occurred while stretched so `bannerFittingHeight` ignores stretched bounds.
-    private var wasStretchedInLastLayout = false
     var isStretched: Bool = false {
         didSet {
             if oldValue, !isStretched, needsMetricsUpdateAfterStretch {
@@ -70,11 +68,9 @@ public final class HeaderView: UIView {
     public override func layoutSubviews() {
         super.layoutSubviews()
         if isStretched {
-            wasStretchedInLastLayout = true
             needsMetricsUpdateAfterStretch = true
             return
         }
-        wasStretchedInLastLayout = false
         notifyLayoutHeightChangeIfNeeded()
     }
 
@@ -127,20 +123,18 @@ public final class HeaderView: UIView {
     }
 
     private func bannerFittingHeight(for width: CGFloat) -> CGFloat {
-        let measured = fittingHeight(of: _bannerView, for: width, prefersIntrinsicFloor: false)
         // SwiftUI hosting views using safeAreaPadding + backgroundExtensionEffect can report
         // a compressed height that omits top safeAreaPadding when measured with height = 0,
-        // while Auto Layout lays them out at their true unstretched height.
-        // Restrict this fallback to hosted views (`delegate != nil`) that were not stretched.
-        if delegate != nil,
-           !isStretched,
-           !wasStretchedInLastLayout,
-           abs(_bannerView.bounds.width - width) <= 0.5,
-           _bannerView.bounds.height.isFinite,
-           _bannerView.bounds.height > 0 {
-            return max(measured, _bannerView.bounds.height)
-        }
-        return measured
+        // while their intrinsicContentSize reflects the unstretched height for the current width.
+        // Never feed `_bannerView.bounds.height` back into layout metrics, as stretched bounds
+        // would ratchet the resting header height upward.
+        let prefersIntrinsicFloor = delegate != nil
+            && abs(_bannerView.bounds.width - width) <= 0.5
+        return fittingHeight(
+            of: _bannerView,
+            for: width,
+            prefersIntrinsicFloor: prefersIntrinsicFloor
+        )
     }
 
     private func fittingHeight(of view: UIView, for width: CGFloat, prefersIntrinsicFloor: Bool) -> CGFloat {

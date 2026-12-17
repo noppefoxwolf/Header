@@ -5,16 +5,43 @@ import Pager
 
 @MainActor
 enum HeaderDemoFactory {
+    enum BannerStyle {
+        case standard
+        case dawnBackgroundExtension
+    }
+
     static func make(
         rootViewController: UIViewController & HeaderViewControllerDelegate,
         palette: Palette = .automatic,
         bannerImageStyle: HeaderBannerView.ImageStyle = .square,
+        bannerStyle: BannerStyle = .standard,
         tallContent: Bool = false
     ) -> HeaderViewController {
         let headerViewController = HeaderViewController(rootViewController: rootViewController)
         headerViewController.delegate = rootViewController
-        
-        headerViewController.setHeaderBannerView(HeaderBannerView(imageStyle: bannerImageStyle))
+
+        switch bannerStyle {
+        case .standard:
+            headerViewController.setHeaderBannerView(HeaderBannerView(imageStyle: bannerImageStyle))
+        case .dawnBackgroundExtension:
+            let bannerHostingController = UIHostingController(
+                rootView: DawnCroppedBannerView(imageStyle: bannerImageStyle)
+            )
+            bannerHostingController.safeAreaRegions = []
+            bannerHostingController.sizingOptions = .intrinsicContentSize
+            bannerHostingController.view.clipsToBounds = true
+
+            headerViewController.addChild(bannerHostingController)
+            if #available(iOS 26.0, *) {
+                let backgroundView = DawnBannerBackgroundView()
+                backgroundView.contentView = bannerHostingController.view!
+                headerViewController.headerView.bannerView = backgroundView
+            } else {
+                headerViewController.headerView.bannerView = bannerHostingController.view
+            }
+            bannerHostingController.didMove(toParent: headerViewController)
+        }
+
         headerViewController.setHeaderContentView(HeaderContentView(isTall: tallContent))
         
         configurePalette(

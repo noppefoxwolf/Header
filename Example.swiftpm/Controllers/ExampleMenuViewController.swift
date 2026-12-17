@@ -13,6 +13,7 @@ final class ExampleMenuViewController: UITableViewController {
         case pagerPageViewController
         case tallHeaderContent
         case tallHeaderPlainContent
+        case dawnBannerStretchRepro
         
         var title: String {
             switch self {
@@ -26,6 +27,8 @@ final class ExampleMenuViewController: UITableViewController {
                 return "Tall Header Content Sample"
             case .tallHeaderPlainContent:
                 return "Tall Header Plain Content Sample"
+            case .dawnBannerStretchRepro:
+                return "DAWN Banner Stretch Repro"
             }
         }
         
@@ -41,6 +44,17 @@ final class ExampleMenuViewController: UITableViewController {
                 return "Title and subtitle content taller than the screen"
             case .tallHeaderPlainContent:
                 return "Tall header with non-scrollable plain content"
+            case .dawnBannerStretchRepro:
+                return "Reproduces banner height ratchet on pull-to-stretch"
+            }
+        }
+
+        var bannerStyle: HeaderDemoFactory.BannerStyle {
+            switch self {
+            case .dawnBannerStretchRepro:
+                return .dawnBackgroundExtension
+            default:
+                return .standard
             }
         }
 
@@ -66,6 +80,8 @@ final class ExampleMenuViewController: UITableViewController {
                 return PagerPageViewController(tabs: PagerPageViewController.makeTallHeaderTabs())
             case .tallHeaderPlainContent:
                 return PlainViewController()
+            case .dawnBannerStretchRepro:
+                return PagerPageViewController(tabs: PagerPageViewController.makeDefaultTabs())
             }
         }
     }
@@ -157,6 +173,7 @@ final class ExampleMenuViewController: UITableViewController {
             rootViewController: rootViewController,
             palette: palette,
             bannerImageStyle: bannerImageStyle,
+            bannerStyle: demo.bannerStyle,
             tallContent: demo.usesTallContent
         )
         headerViewController.title = demo.title

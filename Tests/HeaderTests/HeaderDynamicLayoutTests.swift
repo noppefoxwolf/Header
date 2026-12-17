@@ -484,4 +484,82 @@ struct HeaderDynamicLayoutTests {
         )
         #expect(abs(firstCellY - headerMaxY) <= 1.0)
     }
+
+    @Test
+    func pullToStretchAndReleaseDoesNotRatchetBannerHeight() throws {
+        struct AspectFitOverlayBanner: View {
+            var body: some View {
+                Color.clear
+                    .aspectRatio(CGSize(width: 3, height: 1), contentMode: .fit)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .overlay {
+                        Color.orange
+                    }
+                    .clipped()
+            }
+        }
+
+        let rootVC = ScrollableRootViewController()
+        rootVC.scrollView.contentSize = CGSize(width: 390, height: 2000)
+        let headerVC = HeaderViewController(rootViewController: rootVC)
+
+        let bannerHostingVC = UIHostingController(rootView: AspectFitOverlayBanner())
+        bannerHostingVC.safeAreaRegions = []
+        bannerHostingVC.sizingOptions = .intrinsicContentSize
+        bannerHostingVC.view.clipsToBounds = true
+        headerVC.addChild(bannerHostingVC)
+        headerVC.headerView.bannerView = bannerHostingVC.view
+        bannerHostingVC.didMove(toParent: headerVC)
+
+        let contentView = IntrinsicHeightView(height: 180)
+        let paletteView = IntrinsicHeightView(height: 44)
+        headerVC.headerView.contentView = contentView
+        headerVC.headerView.paletteView = paletteView
+
+        let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 390, height: 844))
+        window.rootViewController = headerVC
+        window.makeKeyAndVisible()
+
+        headerVC.view.setNeedsLayout()
+        headerVC.view.layoutIfNeeded()
+        headerVC.viewIsAppearing(false)
+        headerVC.view.setNeedsLayout()
+        headerVC.view.layoutIfNeeded()
+
+        let scrollView = rootVC.scrollView
+        let bannerView = try #require(headerVC.headerView.bannerView)
+        let initialBannerHeight = bannerView.frame.height
+        let initialHeaderHeight = headerVC.headerView.frame.height
+        let initialTopInset = scrollView.adjustedContentInset.top
+
+        #expect(abs(initialBannerHeight - 130) <= 1.0)
+
+        // Pull down repeatedly to stretch the banner, then release back to resting offset.
+        for _ in 0..<2 {
+            let restingOffsetY = -scrollView.adjustedContentInset.top
+            scrollView.contentOffset.y = restingOffsetY - 160
+            headerVC.view.setNeedsLayout()
+            headerVC.view.layoutIfNeeded()
+
+            #expect(headerVC.headerView.isStretched)
+            #expect(bannerView.frame.height > initialBannerHeight + 100)
+
+            scrollView.contentOffset.y = restingOffsetY
+            headerVC.view.setNeedsLayout()
+            headerVC.view.layoutIfNeeded()
+        }
+
+        #expect(
+            abs(bannerView.frame.height - initialBannerHeight) <= 1.0,
+            "bannerHeight ratcheted from \(initialBannerHeight) to \(bannerView.frame.height)"
+        )
+        #expect(
+            abs(headerVC.headerView.frame.height - initialHeaderHeight) <= 1.0,
+            "headerHeight ratcheted from \(initialHeaderHeight) to \(headerVC.headerView.frame.height)"
+        )
+        #expect(
+            abs(scrollView.adjustedContentInset.top - initialTopInset) <= 1.0,
+            "topInset ratcheted from \(initialTopInset) to \(scrollView.adjustedContentInset.top)"
+        )
+    }
 }

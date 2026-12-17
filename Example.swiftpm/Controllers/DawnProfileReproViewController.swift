@@ -119,7 +119,7 @@ final class DawnProfileWrapperViewController: UIViewController {
     private let bannerImageStyle: HeaderBannerView.ImageStyle
     private let paletteEnabled: Bool
     private let onClose: () -> Void
-    private var headerViewController: HeaderViewController?
+    private var embeddedHeaderViewController: HeaderViewController?
     private var headerScrollState: HeaderViewController.ScrollState?
     private var hasStartedLoading = false
 
@@ -162,7 +162,7 @@ final class DawnProfileWrapperViewController: UIViewController {
     }
 
     private func configureHeader() {
-        guard headerViewController == nil else { return }
+        guard embeddedHeaderViewController == nil else { return }
 
         let tabs = [
             PageTab(
@@ -227,7 +227,7 @@ final class DawnProfileWrapperViewController: UIViewController {
             headerVC.headerView.paletteView = pageVC.pageTabBar
         }
         headerVC.delegate = self
-        self.headerViewController = headerVC
+        self.embeddedHeaderViewController = headerVC
 
         let contentView = headerVC.view!
         contentView.backgroundColor = .clear
